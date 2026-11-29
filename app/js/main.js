@@ -58,7 +58,7 @@ import { exportCsv, exportFileName, exportRows, EXPORT_FAILED, NOTHING_TO_EXPORT
 import { shareFile } from "./share-file.js";
 import { backupFileName, BACKUP_FAILED, makeBackup, parseBackup, RESTORE_BUSY, RESTORE_FAILED } from "./backup-rules.js";
 import { askToKeepDataOnce } from "./persistence.js";
-import { drawClock, drawLineUpActions, drawPairLines, drawScreen, screenHalf, setLogos, setPhotos, startScoreFlash } from "./screens.js";
+import { drawClock, drawLineUpActions, drawPairLines, drawScreen, screenHalf, setClubLogoLookup, setLogos, setPhotos, startScoreFlash } from "./screens.js";
 import { shrinkPhoto, loadPhotoBitmap, cropPhoto } from "./photo-image.js";
 import { PHOTO_PROBLEM, cropSource, startCrop } from "./photo-rules.js";
 import { loadPhotos, removePhoto, savePhoto } from "./photo-store.js";
@@ -67,6 +67,8 @@ import { loadClubs, loadFields, saveFields, loadOpposition, saveClubs, saveOppos
 import { addClub, renameClub } from "./club-rules.js";
 import { addFieldByHand, removeField, renameField } from "./field-rules.js";
 import { loadLogos, removeLogo, saveLogo } from "./logo-store.js";
+import { loadClubLogos, saveClubLogos } from "./club-logo-store.js";
+import { logoForOpposition, renamedClubLogo, withClubLogo, withoutClubLogo } from "./club-logo-rules.js";
 import { cleanName } from "./squad-rules.js";
 import { addPlayer, loadSquad, removePlayer, renamePlayer } from "./squad-store.js";
 import { addTeam, archiveTeam, bringBackTeam, deleteTeam, loadTeams, removeOldSheetSetting, switchTeam, updateTeam } from "./team-store.js";
@@ -142,6 +144,7 @@ const state = {
   oppositionTeams: [], // GDA-168: the remembered opposition teams, [{ name }]. Saved in meta; filled at Full Time (R-C2).
   fields: [], // GDA-158: the remembered fields, [{ name, clubId? }]. Saved in meta; filled at Full Time (R-C2).
   clubs: [], // GDA-220: the clubs, [{ id, name }]. Saved in meta.
+  clubLogos: {}, // GDA-221: clubId -> { name, data }, kept on this phone only (not in Back up data).
   clubId: null, // GDA-220: the club open on the Club screen. Never saved.
   clubSheet: null, // GDA-168: the Add / Rename / Delete sheet on the Clubs screen: { mode, name, problem }. Never saved.
   teamListOpen: false, // The team list under Home's team line (GDA-157). Never saved.
@@ -177,6 +180,7 @@ async function loadEverything() {
   state.photos = await loadPhotos(db);
   setPhotos(state.photos);
   state.logos = await loadLogos(db);
+  state.clubLogos = loadClubLogos(); // GDA-221
   setLogos(state.logos);
   state.games = await gamesNow();
   state.seasonMode = (await getMeta(db, SEASON_MODE_KEY)) === "minutes" ? "minutes" : "halves"; // GDA-109
@@ -188,6 +192,20 @@ async function loadEverything() {
 }
 
 const LOGO_PROBLEM = "Couldn't save the logo";
+
+/** GDA-221: saves the club logos on this phone, then uses them. If the phone refuses, the old ones stay. */
+function keepClubLogos(next) {
+  try {
+    saveClubLogos(next);
+    state.clubLogos = next;
+  } catch (error) {
+    console.warn("Club logos not saved", error);
+    state.problem = LOGO_PROBLEM;
+  }
+}
+
+// The screens ask for an opposition team's logo by name; the answer follows the club link, so it is always current.
+setClubLogoLookup((name) => logoForOpposition(name, state.oppositionTeams, state.clubs, state.clubLogos));
 
 /** Writes the form's logo choice for a team that is already saved. Finishes with a message if it failed, else nothing. */
 async function applyLogo(teamId, logo) {
@@ -781,7 +799,12 @@ const actions = {
         draw();
         return;
       }
-      await saveClubList(() => saveClubs(db, result.clubs), () => { state.clubs = result.clubs; });
+      await saveClubList(() => saveClubs(db, result.clubs), () => {
+        state.clubs = result.clubs;
+        if (sheet.mode === "renameClub") {
+          keepClubLogos(renamedClubLogo(state.clubLogos, state.clubId, result.clubs.find((c) => c.id === state.clubId)?.name)); // the logo follows the rename
+        }
+      });
       return;
     }
     const picked = document.getElementById("teamClub")?.value; // the native Club select ("" = No club)
@@ -820,11 +843,33 @@ const actions = {
     state.clubSheet = { mode: "deleteClub", problem: "" };
     draw();
   }),
+  // GDA-221: a club's logo, picked from photos with the same centre-square cut as a team logo. Saved at once.
+  clubLogoPicked: async (file) => {
+    const club = state.clubs.find((c) => c.id === state.clubId);
+    if (!file || !club) {
+      return; // The picker was cancelled: nothing changes.
+    }
+    try {
+      const data = await shrinkPhoto(file);
+      saveClubLogos(withClubLogo(state.clubLogos, club, data));
+      state.clubLogos = withClubLogo(state.clubLogos, club, data);
+      state.problem = "";
+    } catch (error) {
+      console.warn("Club logo not saved", error); // the old logo (or initials) stays
+      state.problem = LOGO_PROBLEM;
+    }
+    draw();
+  },
+  removeClubLogo: tap(() => {
+    keepClubLogos(withoutClubLogo(state.clubLogos, state.clubId));
+    draw();
+  }),
   confirmDeleteClub: tap(async () => {
     const id = state.clubId;
     try {
       await deleteClubEverywhere(db, id);
       await loadEverything(); // the clubs, the teams' links and our own Teams' Club, as saved
+      keepClubLogos(withoutClubLogo(state.clubLogos, id)); // the club's logo goes with it (its games fall back to initials)
       state.clubSheet = null;
       state.clubId = null;
       goTo("clubs");

@@ -15,6 +15,7 @@ import { EXPORT_HINT } from "./export-rules.js";
 import { canSaveName, initialsFor } from "./squad-rules.js";
 import { isNewName, matching, sortedList, tidyName } from "./opposition-rules.js";
 import { clubOf, sortedClubs } from "./club-rules.js";
+import { logoOfClub } from "./club-logo-rules.js";
 import { cutMiddle, fieldsFor, fieldsOfClub, groundClubId, isNewField } from "./field-rules.js";
 import { baseScale, dragBy, zoomAbout, MAX_ZOOM } from "./photo-rules.js";
 import { previewCanvas } from "./photo-image.js";
@@ -200,6 +201,7 @@ function gameRow(game, actions) {
     "li",
     { class: "gameRow", "data-game": game.id, role: "button", tabindex: "0", onclick: () => actions.openLineUp(game.id) },
     h("span", { class: "d" }, formatShortDate(game.date)),
+    teamLogo(game.opposition, clubLogoFor(game.opposition), "rowLogo"),
     h("span", { class: "o" }, `v ${game.opposition}`, venue ? h("small", {}, venue) : null),
     h("span", { class: "s" }, notStarted ? formatKickOff(game.kickOff) : `${score.us}\u2013${score.them}`, h("small", { class: "stx" + (notStarted ? "" : " live"), "data-status-tag": label }, label))
   );
@@ -987,6 +989,21 @@ function clubsScreen(state, actions) {
   };
 }
 
+/** GDA-221: the logo row of a club's page: the picture or initials disc, Add / Replace / Remove logo. Like logoBlock. */
+function clubLogoBlock(club, stored, actions) {
+  const shown = logoOfClub(stored, club);
+  const picker = h("input", { type: "file", accept: "image/*", id: "clubLogoFile", hidden: true, onchange: () => actions.clubLogoPicked(picker.files[0]) });
+  return h(
+    "div",
+    { class: "photoBlock" },
+    h("div", { class: "photoBig" }, teamLogo(club.name, shown, "bigLogo")),
+    h("button", { class: "btn", id: "clubLogoBtn", onclick: () => picker.click() }, shown ? "Replace logo" : "Add logo"),
+    shown ? h("button", { class: "btn redtext", id: "clubLogoRemove", onclick: actions.removeClubLogo }, "Remove logo") : null,
+    picker,
+    h("p", { class: "photoNote" }, "Stays on this phone only.")
+  );
+}
+
 /** GDA-220: one club: its name (renamable), its teams and Delete club. */
 function clubScreen(state, actions) {
   const club = state.clubs.find((c) => c.id === state.clubId);
@@ -1001,6 +1018,8 @@ function clubScreen(state, actions) {
       h(
         "div",
         { class: "body" },
+        problemLine(state.problem),
+        clubLogoBlock(club, state.clubLogos, actions),
         h("button", { class: "btn", id: "renameClub", onclick: actions.openRenameClub }, "Rename club"),
         h("div", { class: "swhead" }, "Teams"),
         teams.length ? h("div", { id: "teamNames", class: "teamNames" }, ...teams.map((t) => teamRow(t, actions))) : h("p", { id: "noTeams", class: "ro" }, "No teams in this club yet."),
@@ -1665,6 +1684,11 @@ let currentLogos = {};
 export function setLogos(logos) {
   currentLogos = logos;
 }
+// GDA-221: the logo of an opposition team's club, looked up by the team's name (null = show initials). Set by main.js.
+let clubLogoFor = () => null;
+export function setClubLogoLookup(fn) {
+  clubLogoFor = fn;
+}
 
 /** GDA-214: how long a press must last to count as a hold (a check accepts 500 to 800 ms). */
 const HOLD_MS = 600;
@@ -1770,7 +1794,7 @@ function gameHead(state, actions, { label, clock, over = false, chip = null, nex
   const parts = [
     h("span", { class: "side l" }, teamLogo(usName, currentLogos[team?.id]), h("span", { class: "tn" }, usName)),
     h("span", { class: "mid" }, h("span", { class: "tg", id: "scoreUs" }, String(score.us)), h("span", { class: "dash", "aria-hidden": "true" }, "\u2013"), h("span", { class: "tg", id: "scoreThem" }, String(score.them))),
-    h("span", { class: "side r" }, h("span", { class: "tn" }, game.opposition), teamLogo(game.opposition, null)),
+    h("span", { class: "side r" }, h("span", { class: "tn" }, game.opposition), teamLogo(game.opposition, clubLogoFor(game.opposition))),
   ];
   const card = tapScore && canAddGoal(game)
     ? h("button", { ...scoreFlashProps("scard"), id: "score", "aria-label": `${usName} ${score.us}, ${game.opposition} ${score.them}. Who scored?`, onclick: actions.openGoalDialog }, ...parts)
@@ -2145,7 +2169,7 @@ function fullTimeSheet(actions) {
 /** GDA-166: the score panel: our logo above our name (left), the score (middle), their logo above their name (right). */
 function scorePanel(ourName, ourLogo, theirName, score) {
   const side = (name, logo) => h("div", { class: "pt2" }, teamLogo(name, logo), h("div", { class: "ptn" }, name));
-  return h("div", { class: "card pb", id: "scorePanel" }, side(ourName, ourLogo), h("div", { class: "pm", id: "finalScore" }, `${score.us} - ${score.them}`), side(theirName, null));
+  return h("div", { class: "card pb", id: "scorePanel" }, side(ourName, ourLogo), h("div", { class: "pm", id: "finalScore" }, `${score.us} - ${score.them}`), side(theirName, clubLogoFor(theirName)));
 }
 
 /**
@@ -2704,6 +2728,7 @@ function historyResults(state, actions) {
         "li",
         { "data-id": String(r.id), class: "resRow", "data-game": r.id, role: "button", tabindex: "0", onclick: () => actions.viewGame(r.id) },
         h("span", { class: "hd" }, formatShortDate(r.date)),
+        teamLogo(r.opposition, clubLogoFor(r.opposition), "rowLogo"),
         h("span", { class: "ho" }, `v ${r.opposition}`, side ? h("span", { class: "ha" }, side) : null),
         h("span", { class: "hr " + r.letter, title: RESULT_WORDS[r.letter], "aria-label": RESULT_WORDS[r.letter] }, r.letter),
         h("span", { class: "hs" }, `${r.us}\u2013${r.them}`)

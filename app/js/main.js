@@ -63,8 +63,9 @@ import { shrinkPhoto, loadPhotoBitmap, cropPhoto } from "./photo-image.js";
 import { PHOTO_PROBLEM, cropSource, startCrop } from "./photo-rules.js";
 import { loadPhotos, removePhoto, savePhoto } from "./photo-store.js";
 import { addByHand, removeTeam, renameTeam } from "./opposition-rules.js";
-import { loadClubs, loadOpposition, saveClubs, saveOpposition, deleteClubEverywhere } from "./opposition-store.js";
+import { loadClubs, loadFields, saveFields, loadOpposition, saveClubs, saveOpposition, deleteClubEverywhere } from "./opposition-store.js";
 import { addClub, renameClub } from "./club-rules.js";
+import { addFieldByHand, removeField, renameField } from "./field-rules.js";
 import { loadLogos, removeLogo, saveLogo } from "./logo-store.js";
 import { cleanName } from "./squad-rules.js";
 import { addPlayer, loadSquad, removePlayer, renamePlayer } from "./squad-store.js";
@@ -139,6 +140,7 @@ const state = {
   menuId: null, // The game whose ⋯ menu is open. Never saved.
   topMenuOpen: false, // The ☰ menu on Home. Never saved.
   oppositionTeams: [], // GDA-168: the remembered opposition teams, [{ name }]. Saved in meta; filled at Full Time (R-C2).
+  fields: [], // GDA-158: the remembered fields, [{ name, clubId? }]. Saved in meta; filled at Full Time (R-C2).
   clubs: [], // GDA-220: the clubs, [{ id, name }]. Saved in meta.
   clubId: null, // GDA-220: the club open on the Club screen. Never saved.
   clubSheet: null, // GDA-168: the Add / Rename / Delete sheet on the Clubs screen: { mode, name, problem }. Never saved.
@@ -182,6 +184,7 @@ async function loadEverything() {
   state.tourOff = await loadTourOff(db);
   state.oppositionTeams = await loadOpposition(db); // GDA-168
   state.clubs = await loadClubs(db); // GDA-220
+  state.fields = await loadFields(db); // GDA-158
 }
 
 const LOGO_PROBLEM = "Couldn't save the logo";
@@ -729,6 +732,25 @@ const actions = {
     state.clubSheet = { mode: "delete", name, problem: "" };
     draw();
   }),
+  // GDA-158: a club's fields. Add / rename / delete change only this list, never a played game (R-C1).
+  openAddField: tap(() => {
+    state.clubSheet = { mode: "addField", problem: "" };
+    draw();
+  }),
+  openRenameField: tap((name) => {
+    state.clubSheet = { mode: "renameField", name, draft: name, problem: "" };
+    draw();
+  }),
+  askDeleteField: tap((name) => {
+    state.clubSheet = { mode: "deleteField", name, problem: "" };
+    draw();
+  }),
+  confirmDeleteField: tap(async () => {
+    if (state.clubSheet?.mode === "deleteField") {
+      const list = removeField(state.fields, state.clubId, state.clubSheet.name);
+      await saveClubList(() => saveFields(db, list), () => { state.fields = list; });
+    }
+  }),
   cancelClubSheet: tap(() => {
     state.clubSheet = null;
     draw();
@@ -736,10 +758,21 @@ const actions = {
   // Add or Rename: the typed name is checked by the rules (empty or already in the list is refused with a message).
   confirmClubSheet: tap(async () => {
     const sheet = state.clubSheet;
-    if (!sheet || sheet.mode === "delete") {
+    if (!sheet || sheet.mode === "delete" || sheet.mode === "deleteField") {
       return;
     }
     const typed = document.getElementById("clubName")?.value ?? "";
+    if (sheet.mode === "addField" || sheet.mode === "renameField") {
+      const result = sheet.mode === "addField" ? addFieldByHand(state.fields, typed, state.clubId) : renameField(state.fields, state.clubId, sheet.name, typed);
+      if (!result.ok) {
+        sheet.draft = typed;
+        sheet.problem = result.message;
+        draw();
+        return;
+      }
+      await saveClubList(() => saveFields(db, result.fields), () => { state.fields = result.fields; });
+      return;
+    }
     if (sheet.mode === "addClub" || sheet.mode === "renameClub") {
       const result = sheet.mode === "addClub" ? addClub(state.clubs, typed) : renameClub(state.clubs, state.clubId, typed);
       if (!result.ok) {

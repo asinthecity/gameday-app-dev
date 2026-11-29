@@ -4,6 +4,7 @@
 import { change, getMeta, setMeta } from "./db.js";
 import { CLUBS_KEY, cleanClubs, deleteClub } from "./club-rules.js";
 import { OPPOSITION_KEY, cleanList } from "./opposition-rules.js";
+import { FIELDS_KEY, cleanFields, clearClubFromFields } from "./field-rules.js";
 
 /** The remembered teams, [{ name }]. Missing or unreadable gives an empty list. */
 export async function loadOpposition(db) {
@@ -21,6 +22,16 @@ export async function loadClubs(db) {
   return cleanClubs(await getMeta(db, CLUBS_KEY));
 }
 
+/** The remembered fields, [{ name, clubId? }] (GDA-158). Missing (an older backup) gives an empty list. */
+export async function loadFields(db) {
+  return cleanFields(await getMeta(db, FIELDS_KEY));
+}
+
+/** Saves the whole field list (add, rename, delete on a club's page). */
+export function saveFields(db, fields) {
+  return setMeta(db, FIELDS_KEY, fields);
+}
+
 /** Saves the whole club list (add, rename). */
 export function saveClubs(db, clubs) {
   return setMeta(db, CLUBS_KEY, clubs);
@@ -33,6 +44,7 @@ export function deleteClubEverywhere(db, id) {
     const teams = tx.objectStore("teams");
     meta.get(CLUBS_KEY).onsuccess = (c) => {
       meta.get(OPPOSITION_KEY).onsuccess = (o) => {
+        meta.get(FIELDS_KEY).onsuccess = (fl) => meta.put({ key: FIELDS_KEY, value: clearClubFromFields(cleanFields(fl.target.result?.value), id) }); // R-C3
         teams.getAll().onsuccess = (t) => {
           const result = deleteClub(cleanClubs(c.target.result?.value), cleanList(o.target.result?.value), t.target.result, id);
           meta.put({ key: CLUBS_KEY, value: result.clubs });

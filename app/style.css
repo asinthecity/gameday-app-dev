@@ -870,3 +870,8 @@ button.tl.them { text-align: right; }
 .wWho img.wAv { border-radius: var(--r-round); border: var(--s2) solid var(--card); box-sizing: border-box; background: var(--card); }
 .wButtons { flex: none; width: 100%; max-width: var(--s393); margin-top: var(--s24); display: flex; flex-direction: column; gap: var(--s10); }
 .btn.solid { background: var(--brand); border-color: var(--brand); color: var(--card); font-weight: var(--bold); } /* the one solid dark button: Start the tour on the gradient */
+
+/* GDA-158: field rows in the picker. The name is one line (cut in the middle by the code only when it does not fit); the club sits under it. */
+.pickrow.oneline .pn .nm { display: block; overflow: hidden; white-space: nowrap; }
+.pickrow .pn .sub { display: block; font-weight: normal; font-size: var(--fs-small); color: var(--muted); }
+.prow .pn:has(.nm) { overflow: hidden; overflow-wrap: normal; }

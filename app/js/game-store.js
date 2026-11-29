@@ -5,6 +5,8 @@ import { change, read } from "./db.js";
 import { SWAP, canDeleteGame, gameArchived, FINISHED, isInProgress, hereToggled, dotTurns, firstHalfCopyOf, lineUpMoved, SECOND_HALF, goalAdded, goalRemoved, playedToday, lineupKey, startedSecondHalf, undoneKickOff, isRemovedByUndo, restartedGame, isRemovedByRestartGame, endedHalf, reopenedHalf, benchReordered, planMoved, planBenchReordered, fieldMoved, pairPlanned, pairRemoved, swapEvent, swapUndone, swapped, gamesInOrder, halfEndCancelledEvent, halfEndEvent, halfStartEvent, movedOnto, newGame, nextCreatedOrder, positionChangeEvent, prePlaced, startedFirstHalf, withBenchOrder } from "./game-rules.js";
 import { buildRecord, gameAtFullTime, withRecordCorrected } from "./record-rules.js";
 import { OPPOSITION_KEY, cleanList, withTeam } from "./opposition-rules.js";
+import { CLUBS_KEY, cleanClubs } from "./club-rules.js";
+import { FIELDS_KEY, cleanFields, groundClubId, withField } from "./field-rules.js";
 import { squadInOrder } from "./squad-rules.js";
 import { ofTeam, sameTeam, withTeamId } from "./team-rules.js";
 
@@ -354,7 +356,7 @@ function restartWith(db, gameId, ruleFor, isRemoved) {
  * (a double tap) is left exactly as it is: one record only.
  */
 export function fullTime(db, gameId) {
-  return change(db, ["games", "events", "players", "meta"], (tx) => {
+  return change(db, ["games", "events", "players", "meta", "teams"], (tx) => {
     const games = tx.objectStore("games");
     games.get(gameId).onsuccess = (found) => {
       const game = found.target.result;
@@ -373,7 +375,19 @@ export function fullTime(db, gameId) {
             // GDA-168 (R-C2): the opposition joins the remembered teams only now, in the same all-or-nothing save.
             const meta = tx.objectStore("meta");
             meta.get(OPPOSITION_KEY).onsuccess = (saved) => {
-              meta.put({ key: OPPOSITION_KEY, value: withTeam(cleanList(saved.target.result?.value), game.opposition) });
+              const before = cleanList(saved.target.result?.value);
+              meta.put({ key: OPPOSITION_KEY, value: withTeam(before, game.opposition) });
+              // GDA-158 (R-C2, R-C4): the field joins the remembered fields now too, under the club whose ground it is.
+              if (game.venue) {
+                meta.get(CLUBS_KEY).onsuccess = (c) => {
+                  meta.get(FIELDS_KEY).onsuccess = (f) => {
+                    tx.objectStore("teams").get(game.teamId).onsuccess = (t) => {
+                      const clubId = groundClubId(game, before, cleanClubs(c.target.result?.value), t.target.result?.clubId ?? null);
+                      meta.put({ key: FIELDS_KEY, value: withField(cleanFields(f.target.result?.value), game.venue, clubId) });
+                    };
+                  };
+                };
+              }
             };
           } else {
             tx.abort();

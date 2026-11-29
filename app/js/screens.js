@@ -15,6 +15,7 @@ import { EXPORT_HINT } from "./export-rules.js";
 import { canSaveName, initialsFor } from "./squad-rules.js";
 import { isNewName, matching, sortedList, tidyName } from "./opposition-rules.js";
 import { clubOf, sortedClubs } from "./club-rules.js";
+import { cutMiddle, fieldsFor, fieldsOfClub, groundClubId, isNewField } from "./field-rules.js";
 import { baseScale, dragBy, zoomAbout, MAX_ZOOM } from "./photo-rules.js";
 import { previewCanvas } from "./photo-image.js";
 import { RESTORE_ASK } from "./backup-rules.js";
@@ -793,7 +794,7 @@ function createGameScreen(state, actions) {
           detailField(form, "kickOff", "Kick-off", { type: "time" }, onChange),
           oppositionField(form, state.oppositionTeams, onChange),
           h("div", { class: "f", id: "f-venueTag" }, h("span", {}, "Home or away"), venueTagChoice(form.venueTag, (tag) => { form.venueTag = tag; onChange(); })),
-          detailField(form, "venue", "Field", { ...text, placeholder: "Field" }, onChange, true),
+          fieldRow(form, state, onChange),
           h(
             "div",
             { class: "f" },
@@ -818,59 +819,106 @@ function createGameScreen(state, actions) {
 }
 
 /**
- * GDA-168: the Opposition row on New game. It shows the chosen name (or "Choose or type a team") and opens the picker sheet.
- * Same row look as the other fields. "Needed" shows if the sheet is closed with no team chosen.
+ * One picker row on New game: shows the chosen text (or the empty prompt) and opens a picker sheet on tap. Same row look as
+ * the other fields. `required` rows show "Needed" if the sheet is closed with nothing chosen.
  */
-function oppositionField(form, teams, onChange) {
-  const needed = h("span", { class: "nw", hidden: !form.marked.opposition }, "Needed");
-  const button = h("button", { type: "button", id: "i-opposition", class: "pick" + (form.opposition ? "" : " empty") }, form.opposition || "Choose or type a team");
-  const field = h("div", { class: form.marked.opposition ? "f need" : "f", id: "f-opposition" }, h("label", { for: "i-opposition" }, h("span", {}, "Opposition"), needed), button);
+function pickRow({ form, key, label, empty, required, open }, onChange) {
+  const needed = h("span", { class: "nw", hidden: !form.marked[key] }, "Needed");
+  const button = h("button", { type: "button", id: "i-" + (key === "venue" ? "venue" : key), class: "pick" + (form[key] ? "" : " empty") }, form[key] || empty);
+  const field = h("div", { class: form.marked[key] ? "f need" : "f", id: "f-" + key }, h("label", { for: "i-" + key }, h("span", {}, label), needed), button);
   const show = () => {
-    needed.hidden = !form.marked.opposition;
-    field.classList.toggle("need", form.marked.opposition);
-    button.textContent = form.opposition || "Choose or type a team";
-    button.classList.toggle("empty", !form.opposition);
+    needed.hidden = !form.marked[key];
+    field.classList.toggle("need", !!form.marked[key]);
+    button.textContent = form[key] || empty;
+    button.classList.toggle("empty", !form[key]);
   };
   button.addEventListener("click", () => {
-    openOppositionPicker(teams, form.opposition, (name) => {
-      form.opposition = name;
-      form.marked.opposition = false;
+    open(form[key], (name) => {
+      form[key] = name;
+      form.marked[key] = false;
       show();
       onChange();
     }, () => {
-      form.marked.opposition = isBlank(form.opposition); // closed with nothing chosen: say it is needed
+      form.marked[key] = required && isBlank(form[key]); // closed with nothing chosen: say it is needed
       show();
     });
   });
   return field;
 }
 
+/** GDA-168: the Opposition row on New game. */
+function oppositionField(form, teams, onChange) {
+  return pickRow({
+    form, key: "opposition", label: "Opposition", empty: "Choose or type a team", required: true,
+    open: (current, onPick, onClose) => openPicker({
+      title: "Opposition", noun: "team", onPick, onClose,
+      find: (typed) => matching(teams, typed).map((t) => ({ name: t.name, avatar: initialsFor(t.name) })),
+      isNew: (typed) => isNewName(teams, typed),
+    }),
+  }, onChange);
+}
+
+/** GDA-158: the Field row on New game (optional). The picker puts the relevant club's fields first (R-C4). */
+function fieldRow(form, state, onChange) {
+  return pickRow({
+    form, key: "venue", label: "Field", empty: "Choose or type a field", required: false,
+    open: (current, onPick, onClose) => {
+      // Away: the opposition team's club; Home: our club; otherwise none known (all fields A-Z).
+      const team = state.teams?.find((t) => t.id === state.currentTeamId);
+      const clubId = groundClubId({ venueTag: form.venueTag, opposition: form.opposition }, state.oppositionTeams, state.clubs, team?.clubId ?? null);
+      openPicker({
+        title: "Field", noun: "field", onPick, onClose, fitToRow: true,
+        find: (typed) => fieldsFor(state.fields, state.clubs, clubId, typed).map((f) => ({ name: f.name, sub: state.clubs.find((c) => c.id === clubOf(state.clubs, f))?.name ?? "" })),
+        isNew: (typed) => isNewField(state.fields, typed),
+      });
+    },
+  }, onChange);
+}
+
 /**
- * GDA-168: the Opposition picker sheet. Typing filters the remembered teams (any capitalisation, A-Z); a name not in the
- * list gets a first row `Add "<typed>" as a new team` that picks it at once. Tapping a row picks it and closes the sheet.
- * Built on its own (no page redraw while typing, so the keyboard stays up). Nothing is saved here: the team joins the
- * list only when the game reaches Full Time (R-C2).
+ * GDA-168/158: the shared picker sheet (Opposition and Field). `find(typed)` gives the rows to show, in order, as
+ * { name, avatar?, sub? }; a typed name that is not in the list (`isNew`) gets a first row `Add "<typed>" as a new <noun>` that
+ * picks it at once. Tapping a row picks it and closes the sheet. Built on its own (no page redraw while typing, so the
+ * keyboard stays up). Nothing is saved here: the item joins its list only when the game reaches Full Time (R-C2).
+ * With `fitToRow`, a name that does not fit its row is cut in the middle so its ending stays visible (cutMiddle).
  */
-function openOppositionPicker(teams, current, onPick, onClose) {
-  const input = h("input", { id: "oppQuery", type: "text", class: "pickq", placeholder: "Type to filter or add a name", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", "aria-label": "Opposition" });
+function openPicker({ title, noun, find, isNew, onPick, onClose, fitToRow = false }) {
+  const input = h("input", { id: "oppQuery", type: "text", class: "pickq", placeholder: "Type to filter or add a name", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", "aria-label": title });
   const rows = h("div", { class: "pickrows", id: "oppRows" });
-  const scrim = h("div", { class: "scrim", id: "oppPicker" }, h("div", { class: "sheet picker" }, h("div", { class: "phead" }, h("h2", {}, "Opposition"), h("button", { type: "button", class: "pkx", id: "closeOpp", "aria-label": "Close" }, "\u2715")), h("div", { class: "pickin" }, input), rows));
+  const scrim = h("div", { class: "scrim", id: "oppPicker" }, h("div", { class: "sheet picker" }, h("div", { class: "phead" }, h("h2", {}, title), h("button", { type: "button", class: "pkx", id: "closeOpp", "aria-label": "Close" }, "\u2715")), h("div", { class: "pickin" }, input), rows));
   const close = () => scrim.remove();
   const pick = (name) => {
     close();
     onPick(name);
   };
-  const row = (name, id, label) => h("button", { type: "button", class: "prow pickrow", "data-pick": id, onclick: () => pick(name) }, h("div", { class: "av c0" }, h("span", { class: "in" }, label)), h("span", { class: "pn" }, id === "new" ? `Add "${name}" as a new team` : name));
+  const row = (item, id) => {
+    const text = id === "new" ? `Add "${item.name}" as a new ${noun}` : item.name;
+    const shown = h("span", { class: "nm", "data-full": text }, text);
+    return h("button", { type: "button", class: "prow pickrow" + (fitToRow && id !== "new" ? " oneline" : ""), "data-pick": id, onclick: () => pick(item.name) },
+      h("div", { class: "av c0" }, h("span", { class: "in" }, id === "new" ? "+" : item.avatar ?? initialsFor(item.name))),
+      h("span", { class: "pn" }, shown, item.sub ? h("small", { class: "sub" }, item.sub) : null));
+  };
+  // A name that fits its row is shown whole; only one that does not fit is cut in the middle.
+  const fitNames = () => {
+    for (const el of rows.querySelectorAll(".oneline .nm")) {
+      el.textContent = cutMiddle(el.dataset.full, (text) => {
+        el.textContent = text;
+        return el.scrollWidth <= el.clientWidth;
+      });
+    }
+  };
   function fill() {
     const typed = tidyName(input.value);
-    const found = matching(teams, typed);
-    rows.replaceChildren(...(isNewName(teams, typed) ? [row(typed, "new", "+")] : []), ...found.map((t) => row(t.name, "team", initialsFor(t.name))));
+    rows.replaceChildren(...(isNew(typed) ? [row({ name: typed }, "new")] : []), ...find(typed).map((item) => row(item, noun)));
+    if (fitToRow && rows.isConnected) {
+      fitNames();
+    }
   }
   input.addEventListener("input", fill);
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && tidyName(input.value)) {
       event.preventDefault();
-      const exact = teams.find((t) => t.name.toLowerCase() === tidyName(input.value).toLowerCase());
+      const exact = find("").find((t) => t.name.toLowerCase() === tidyName(input.value).toLowerCase());
       pick(exact ? exact.name : tidyName(input.value)); // Enter does what the first row does
     }
   });
@@ -879,8 +927,8 @@ function openOppositionPicker(teams, current, onPick, onClose) {
     onClose();
   });
   input.value = "";
-  fill();
   document.getElementById("screen").append(scrim);
+  fill();
   input.focus();
 }
 
@@ -901,6 +949,17 @@ function teamRow(team, actions) {
     h("span", { class: "pn" }, team.name),
     h("button", { type: "button", class: "btn renameTeam", onclick: () => actions.openRenameTeam(team.name) }, "Edit"),
     h("button", { type: "button", class: "btn deleteTeam", onclick: () => actions.askDeleteOppTeam(team.name) }, "Delete")
+  );
+}
+
+/** One field row on a club's page, with Edit (rename) and Delete. */
+function fieldListRow(field, actions) {
+  return h(
+    "div",
+    { class: "prow", "data-field-name": field.name },
+    h("span", { class: "pn" }, field.name),
+    h("button", { type: "button", class: "btn renameField", onclick: () => actions.openRenameField(field.name) }, "Edit"),
+    h("button", { type: "button", class: "btn deleteField", onclick: () => actions.askDeleteField(field.name) }, "Delete")
   );
 }
 
@@ -935,6 +994,7 @@ function clubScreen(state, actions) {
     return clubsScreen(state, actions);
   }
   const teams = sortedList(state.oppositionTeams).filter((t) => t.clubId === club.id);
+  const fields = fieldsOfClub(state.fields, club.id);
   return {
     nodes: [
       header(club.name, actions.openClubs),
@@ -945,6 +1005,10 @@ function clubScreen(state, actions) {
         h("div", { class: "swhead" }, "Teams"),
         teams.length ? h("div", { id: "teamNames", class: "teamNames" }, ...teams.map((t) => teamRow(t, actions))) : h("p", { id: "noTeams", class: "ro" }, "No teams in this club yet."),
         h("button", { class: "btn" , id: "addOppTeam", onclick: actions.openAddOppTeam }, "Add a team"),
+        // GDA-158: this club's fields, with Add a field, Edit and Delete.
+        h("div", { class: "swhead" }, "Fields"),
+        fields.length ? h("div", { id: "fieldNames", class: "teamNames" }, ...fields.map((f) => fieldListRow(f, actions))) : h("p", { id: "noFields", class: "ro" }, "No fields in this club yet."),
+        h("button", { class: "btn", id: "addField", onclick: actions.openAddField }, "Add a field"),
         h("button", { class: "btn redtext", id: "deleteClub", onclick: actions.askDeleteClub }, "Delete club")
       ),
       state.clubSheet ? clubSheet(state.clubSheet, state, actions) : null,
@@ -974,16 +1038,27 @@ function clubSheet(sheet, state, actions) {
       h("button", { class: "btn", id: "cancelClubSheet", onclick: actions.cancelClubSheet }, "Cancel")
     );
   }
-  const isClub = sheet.mode === "addClub" || sheet.mode === "renameClub";
-  const input = h("input", { id: "clubName", class: "pickq", type: "text", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", placeholder: isClub ? "Club name" : "Team name", "aria-label": isClub ? "Club name" : "Team name" });
+  if (sheet.mode === "deleteField") {
+    return sheetOf(
+      h("h2", {}, `Delete ${sheet.name}?`),
+      h("p", {}, "Games already played keep the field name. It only leaves this list."),
+      problemLine(sheet.problem),
+      h("button", { class: "btn del", id: "confirmDeleteField", onclick: actions.confirmDeleteField }, "Delete"),
+      h("button", { class: "btn", id: "cancelClubSheet", onclick: actions.cancelClubSheet }, "Cancel")
+    );
+  }
+  const isField = sheet.mode === "addField" || sheet.mode === "renameField";
+  const noun = isField ? "Field" : sheet.mode === "addClub" || sheet.mode === "renameClub" ? "Club" : "Team";
+  const isClub = isField || sheet.mode === "addClub" || sheet.mode === "renameClub";
+  const input = h("input", { id: "clubName", class: "pickq", type: "text", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", placeholder: noun + " name", "aria-label": noun + " name" });
   input.value = sheet.draft ?? (sheet.mode === "rename" ? sheet.name : "");
-  const title = { add: "Add a team", rename: "Edit team", addClub: "Add a club", renameClub: "Rename club" }[sheet.mode];
+  const title = { add: "Add a team", rename: "Edit team", addClub: "Add a club", renameClub: "Rename club", addField: "Add a field", renameField: "Edit field" }[sheet.mode];
   return sheetOf(
     h("h2", {}, title),
     input,
     isClub ? null : h("div", { class: "f" }, h("label", { for: "teamClub" }, h("span", {}, "Club (optional)")), clubSelect("teamClub", state.clubs, sheet.clubId ?? null, (id) => { sheet.clubId = id; })),
     problemLine(sheet.problem),
-    h("button", { class: "btn pri", id: "confirmClubName", onclick: actions.confirmClubSheet }, sheet.mode === "add" || sheet.mode === "addClub" ? "Add" : "Save"),
+    h("button", { class: "btn pri", id: "confirmClubName", onclick: actions.confirmClubSheet }, sheet.mode === "add" || sheet.mode === "addClub" || sheet.mode === "addField" ? "Add" : "Save"),
     h("button", { class: "btn", id: "cancelClubSheet", onclick: actions.cancelClubSheet }, "Cancel")
   );
 }

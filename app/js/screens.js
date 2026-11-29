@@ -14,6 +14,7 @@ import { checkFormation, formatFormationDigits, formationOf, pitchRows } from ".
 import { EXPORT_HINT } from "./export-rules.js";
 import { canSaveName, initialsFor } from "./squad-rules.js";
 import { isNewName, matching, sortedList, tidyName } from "./opposition-rules.js";
+import { clubOf, sortedClubs } from "./club-rules.js";
 import { baseScale, dragBy, zoomAbout, MAX_ZOOM } from "./photo-rules.js";
 import { previewCanvas } from "./photo-image.js";
 import { RESTORE_ASK } from "./backup-rules.js";
@@ -336,7 +337,10 @@ function teamFormScreen(state, actions) {
         setCard(
           field("teamName", "Team name", form.values.name, form.errors.name),
           numberRow("Players per side", "size", { less: "teamSizeLess", more: "teamSizeMore", value: "teamSize" }, MIN_SIDE, MAX_SIDE, (n) => String(n)),
-          numberRow("Half length", "minutes", { less: "teamMinutesLess", more: "teamMinutesMore", value: "teamMinutes" }, 1, 90, (n) => `${n} min`)
+          numberRow("Half length", "minutes", { less: "teamMinutesLess", more: "teamMinutesMore", value: "teamMinutes" }, 1, 90, (n) => `${n} min`),
+          // GDA-220: optional Club, the phone's own select. Clubs are added in the menu; there is no "our club" tick (R-C5).
+          h("div", { class: "f" }, h("label", { for: "teamClub" }, h("span", {}, "Club")), clubSelect("teamClub", state.clubs, form.values.clubId, (id) => { form.values.clubId = id; })),
+          h("p", { class: "hint" }, "Clubs are added in \u2630 > Clubs.")
         ),
         // GDA-167: the usual settings a new game starts from; each can still be changed on the New game form.
         h("div", { class: "swhead" }, "Default game settings"),
@@ -880,64 +884,107 @@ function openOppositionPicker(teams, current, onPick, onClose) {
   input.focus();
 }
 
-/** GDA-168: ☰ > Clubs. The remembered opposition teams A-Z, with Add a team, and Rename and Delete on each. Played games are never touched (R-C1). */
+/** GDA-220: the Club select (the phone's own control): "No club" first, then the clubs A-Z. `clubId` is the chosen one, or null. */
+function clubSelect(id, clubs, clubId, onChange) {
+  const chosen = clubOf(clubs, { clubId });
+  const box = h("select", { class: "pick", id, "aria-label": "Club" }, h("option", { value: "", selected: chosen === null }, "No club"), ...sortedClubs(clubs).map((c) => h("option", { value: String(c.id), selected: c.id === chosen }, c.name)));
+  box.addEventListener("change", () => onChange(box.value ? Number(box.value) : null));
+  return box;
+}
+
+/** One opposition team row, with Rename (the team's edit sheet) and Delete. */
+function teamRow(team, actions) {
+  return h(
+    "div",
+    { class: "prow", "data-team-name": team.name },
+    h("div", { class: "av c0" }, h("span", { class: "in" }, initialsFor(team.name))),
+    h("span", { class: "pn" }, team.name),
+    h("button", { type: "button", class: "btn renameTeam", onclick: () => actions.openRenameTeam(team.name) }, "Edit"),
+    h("button", { type: "button", class: "btn deleteTeam", onclick: () => actions.askDeleteOppTeam(team.name) }, "Delete")
+  );
+}
+
+/** GDA-168/220: ☰ > Clubs. The clubs A-Z, then "Teams with no club", with Add a club and Add a team. Played games are never touched (R-C1). */
 function clubsScreen(state, actions) {
-  const list = sortedList(state.oppositionTeams);
-  const sheet = state.clubSheet;
-  const row = (team) =>
-    h(
-      "div",
-      { class: "prow", "data-team-name": team.name },
-      h("div", { class: "av c0" }, h("span", { class: "in" }, initialsFor(team.name))),
-      h("span", { class: "pn" }, team.name),
-      h("button", { type: "button", class: "btn renameTeam", onclick: () => actions.openRenameTeam(team.name) }, "Rename"),
-      h("button", { type: "button", class: "btn deleteTeam", onclick: () => actions.askDeleteOppTeam(team.name) }, "Delete")
-    );
+  const clubs = sortedClubs(state.clubs);
+  const loose = sortedList(state.oppositionTeams).filter((t) => clubOf(state.clubs, t) === null);
   return {
     nodes: [
       header("Clubs", actions.goHome),
       h(
         "div",
         { class: "body" },
+        h("button", { class: "btn", id: "addClub", onclick: actions.openAddClub }, "Add a club"),
         h("button", { class: "btn", id: "addOppTeam", onclick: actions.openAddOppTeam }, "Add a team"),
-        list.length ? h("div", { id: "teamNames", class: "teamNames" }, ...list.map(row)) : h("p", { id: "noTeams", class: "ro" }, "No teams yet. A team you play appears here once its game reaches Full Time, or add one now.")
+        clubs.length
+          ? h("div", { id: "clubNames", class: "teamNames" }, ...clubs.map((c) => h("button", { type: "button", class: "prow pickrow", "data-club-id": String(c.id), onclick: () => actions.openClub(c.id) }, h("div", { class: "av c0" }, h("span", { class: "in" }, initialsFor(c.name))), h("span", { class: "pn" }, c.name), h("span", {}, "\u203a"))))
+          : null,
+        loose.length ? h("div", { class: "swhead" }, "Teams with no club") : null,
+        loose.length ? h("div", { id: "teamNames", class: "teamNames" }, ...loose.map((t) => teamRow(t, actions))) : null,
+        !clubs.length && !loose.length ? h("p", { id: "noTeams", class: "ro" }, "No clubs or teams yet. A team you play appears here once its game reaches Full Time, or add one now.") : null
       ),
-      sheet ? clubSheet(sheet, actions) : null,
+      state.clubSheet ? clubSheet(state.clubSheet, state, actions) : null,
     ],
   };
 }
 
-/** The Add a team / Rename / Delete sheet on the Clubs screen. */
-function clubSheet(sheet, actions) {
-  if (sheet.mode === "delete") {
-    return h(
-      "div",
-      { class: "scrim", id: "clubSheet" },
+/** GDA-220: one club: its name (renamable), its teams and Delete club. */
+function clubScreen(state, actions) {
+  const club = state.clubs.find((c) => c.id === state.clubId);
+  if (!club) {
+    return clubsScreen(state, actions);
+  }
+  const teams = sortedList(state.oppositionTeams).filter((t) => t.clubId === club.id);
+  return {
+    nodes: [
+      header(club.name, actions.openClubs),
       h(
         "div",
-        { class: "sheet" },
-        h("h2", {}, `Delete ${sheet.name}?`),
-        h("p", {}, "Games already played keep the name. It only leaves this list."),
-        problemLine(sheet.problem),
-        h("button", { class: "btn del", id: "confirmDeleteOppTeam", onclick: actions.confirmDeleteOppTeam }, "Delete"),
-        h("button", { class: "btn", id: "cancelClubSheet", onclick: actions.cancelClubSheet }, "Cancel")
-      )
+        { class: "body" },
+        h("button", { class: "btn", id: "renameClub", onclick: actions.openRenameClub }, "Rename club"),
+        h("div", { class: "swhead" }, "Teams"),
+        teams.length ? h("div", { id: "teamNames", class: "teamNames" }, ...teams.map((t) => teamRow(t, actions))) : h("p", { id: "noTeams", class: "ro" }, "No teams in this club yet."),
+        h("button", { class: "btn" , id: "addOppTeam", onclick: actions.openAddOppTeam }, "Add a team"),
+        h("button", { class: "btn redtext", id: "deleteClub", onclick: actions.askDeleteClub }, "Delete club")
+      ),
+      state.clubSheet ? clubSheet(state.clubSheet, state, actions) : null,
+    ],
+  };
+}
+
+/** The Add / Edit / Delete sheets for teams and clubs. */
+function clubSheet(sheet, state, actions) {
+  const sheetOf = (...kids) => h("div", { class: "scrim", id: "clubSheet" }, h("div", { class: "sheet" }, ...kids));
+  if (sheet.mode === "delete") {
+    return sheetOf(
+      h("h2", {}, `Delete ${sheet.name}?`),
+      h("p", {}, "Games already played keep the name. It only leaves this list."),
+      problemLine(sheet.problem),
+      h("button", { class: "btn del", id: "confirmDeleteOppTeam", onclick: actions.confirmDeleteOppTeam }, "Delete"),
+      h("button", { class: "btn", id: "cancelClubSheet", onclick: actions.cancelClubSheet }, "Cancel")
     );
   }
-  const input = h("input", { id: "clubName", class: "pickq", type: "text", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", placeholder: "Team name", "aria-label": "Team name" });
-  input.value = sheet.draft ?? (sheet.mode === "rename" ? sheet.name : "");
-  return h(
-    "div",
-    { class: "scrim", id: "clubSheet" },
-    h(
-      "div",
-      { class: "sheet" },
-      h("h2", {}, sheet.mode === "add" ? "Add a team" : "Rename team"),
-      input,
+  if (sheet.mode === "deleteClub") {
+    const club = state.clubs.find((c) => c.id === state.clubId);
+    return sheetOf(
+      h("h2", {}, `Delete ${club?.name ?? "club"}?`),
+      h("p", { id: "deleteClubText" }, "Its teams will become \"no club\". Games already played keep their names."),
       problemLine(sheet.problem),
-      h("button", { class: "btn pri", id: "confirmClubName", onclick: actions.confirmClubSheet }, sheet.mode === "add" ? "Add" : "Save"),
+      h("button", { class: "btn del", id: "confirmDeleteClub", onclick: actions.confirmDeleteClub }, "Delete club"),
       h("button", { class: "btn", id: "cancelClubSheet", onclick: actions.cancelClubSheet }, "Cancel")
-    )
+    );
+  }
+  const isClub = sheet.mode === "addClub" || sheet.mode === "renameClub";
+  const input = h("input", { id: "clubName", class: "pickq", type: "text", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", placeholder: isClub ? "Club name" : "Team name", "aria-label": isClub ? "Club name" : "Team name" });
+  input.value = sheet.draft ?? (sheet.mode === "rename" ? sheet.name : "");
+  const title = { add: "Add a team", rename: "Edit team", addClub: "Add a club", renameClub: "Rename club" }[sheet.mode];
+  return sheetOf(
+    h("h2", {}, title),
+    input,
+    isClub ? null : h("div", { class: "f" }, h("label", { for: "teamClub" }, h("span", {}, "Club (optional)")), clubSelect("teamClub", state.clubs, sheet.clubId ?? null, (id) => { sheet.clubId = id; })),
+    problemLine(sheet.problem),
+    h("button", { class: "btn pri", id: "confirmClubName", onclick: actions.confirmClubSheet }, sheet.mode === "add" || sheet.mode === "addClub" ? "Add" : "Save"),
+    h("button", { class: "btn", id: "cancelClubSheet", onclick: actions.cancelClubSheet }, "Cancel")
   );
 }
 
@@ -2663,6 +2710,7 @@ const SCREENS = {
   squad: squadScreen,
   history: historyScreen,
   clubs: clubsScreen,
+  club: clubScreen,
   add: addScreen,
   edit: editScreen,
   createGame: createGameScreen,

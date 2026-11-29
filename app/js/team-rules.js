@@ -207,6 +207,6 @@ export function teamValuesToSave(values, defaults, team) {
 export function teamFormValues(team) {
   const defaults = team ? teamGameDefaults(team) : { rotationMinutes: ROTATION_MINUTES, rotationExtraSeconds: 0, carryRotationOrder: true, carryBenchTime: true, showSeasonChart: true, showRotationCounts: true, formation: firstFormationFor(9) };
   return team
-    ? { name: team.name, size: String(team.playersPerSide), minutes: String(team.halfMinutes), defaults }
-    : { name: "", size: "9", minutes: "25", defaults };
+    ? { name: team.name, size: String(team.playersPerSide), minutes: String(team.halfMinutes), defaults, clubId: team.clubId ?? null } // GDA-220: Club
+    : { name: "", size: "9", minutes: "25", defaults, clubId: null };
 }

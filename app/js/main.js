@@ -63,7 +63,8 @@ import { shrinkPhoto, loadPhotoBitmap, cropPhoto } from "./photo-image.js";
 import { PHOTO_PROBLEM, cropSource, startCrop } from "./photo-rules.js";
 import { loadPhotos, removePhoto, savePhoto } from "./photo-store.js";
 import { addByHand, removeTeam, renameTeam } from "./opposition-rules.js";
-import { loadOpposition, saveOpposition } from "./opposition-store.js";
+import { loadClubs, loadOpposition, saveClubs, saveOpposition, deleteClubEverywhere } from "./opposition-store.js";
+import { addClub, renameClub } from "./club-rules.js";
 import { loadLogos, removeLogo, saveLogo } from "./logo-store.js";
 import { cleanName } from "./squad-rules.js";
 import { addPlayer, loadSquad, removePlayer, renamePlayer } from "./squad-store.js";
@@ -138,6 +139,8 @@ const state = {
   menuId: null, // The game whose ⋯ menu is open. Never saved.
   topMenuOpen: false, // The ☰ menu on Home. Never saved.
   oppositionTeams: [], // GDA-168: the remembered opposition teams, [{ name }]. Saved in meta; filled at Full Time (R-C2).
+  clubs: [], // GDA-220: the clubs, [{ id, name }]. Saved in meta.
+  clubId: null, // GDA-220: the club open on the Club screen. Never saved.
   clubSheet: null, // GDA-168: the Add / Rename / Delete sheet on the Clubs screen: { mode, name, problem }. Never saved.
   teamListOpen: false, // The team list under Home's team line (GDA-157). Never saved.
   fullTimeAsk: false, // "End the game?" is showing on Full Time. Never saved.
@@ -178,6 +181,7 @@ async function loadEverything() {
   state.tourSeen = await loadSeen(db); // GDA-212
   state.tourOff = await loadTourOff(db);
   state.oppositionTeams = await loadOpposition(db); // GDA-168
+  state.clubs = await loadClubs(db); // GDA-220
 }
 
 const LOGO_PROBLEM = "Couldn't save the logo";
@@ -711,12 +715,14 @@ const actions = {
     state.topMenuOpen = false;
     goTo("clubs");
   }),
+  // GDA-220: a team opened from a club starts in that club; from the Clubs list it starts with no club.
   openAddOppTeam: tap(() => {
-    state.clubSheet = { mode: "add", name: "", problem: "" };
+    state.clubSheet = { mode: "add", name: "", clubId: state.screen === "club" ? state.clubId : null, problem: "" };
     draw();
   }),
   openRenameTeam: tap((name) => {
-    state.clubSheet = { mode: "rename", name, draft: name, problem: "" };
+    const team = state.oppositionTeams.find((t) => t.name === name);
+    state.clubSheet = { mode: "rename", name, draft: name, clubId: team?.clubId ?? null, problem: "" };
     draw();
   }),
   askDeleteOppTeam: tap((name) => {
@@ -734,18 +740,65 @@ const actions = {
       return;
     }
     const typed = document.getElementById("clubName")?.value ?? "";
-    const result = sheet.mode === "add" ? addByHand(state.oppositionTeams, typed) : renameTeam(state.oppositionTeams, sheet.name, typed);
+    if (sheet.mode === "addClub" || sheet.mode === "renameClub") {
+      const result = sheet.mode === "addClub" ? addClub(state.clubs, typed) : renameClub(state.clubs, state.clubId, typed);
+      if (!result.ok) {
+        sheet.draft = typed;
+        sheet.problem = result.message;
+        draw();
+        return;
+      }
+      await saveClubList(() => saveClubs(db, result.clubs), () => { state.clubs = result.clubs; });
+      return;
+    }
+    const picked = document.getElementById("teamClub")?.value; // the native Club select ("" = No club)
+    const clubId = picked ? Number(picked) : null;
+    const result = sheet.mode === "add" ? addByHand(state.oppositionTeams, typed, clubId) : renameTeam(state.oppositionTeams, sheet.name, typed, clubId);
     if (!result.ok) {
       sheet.draft = typed;
+      sheet.clubId = clubId;
       sheet.problem = result.message;
       draw();
       return;
     }
-    await saveClubList(result.list);
+    await saveClubList(() => saveOpposition(db, result.list), () => { state.oppositionTeams = result.list; });
   }),
   confirmDeleteOppTeam: tap(async () => {
     if (state.clubSheet?.mode === "delete") {
-      await saveClubList(removeTeam(state.oppositionTeams, state.clubSheet.name));
+      const list = removeTeam(state.oppositionTeams, state.clubSheet.name);
+      await saveClubList(() => saveOpposition(db, list), () => { state.oppositionTeams = list; });
+    }
+  }),
+  // GDA-220: clubs. Add / rename / delete change only the clubs and their teams' links, never a played game (R-C1, R-C3).
+  openAddClub: tap(() => {
+    state.clubSheet = { mode: "addClub", problem: "" };
+    draw();
+  }),
+  openClub: tap((id) => {
+    state.clubId = id;
+    goTo("club");
+  }),
+  openRenameClub: tap(() => {
+    const club = state.clubs.find((c) => c.id === state.clubId);
+    state.clubSheet = { mode: "renameClub", draft: club?.name ?? "", problem: "" };
+    draw();
+  }),
+  askDeleteClub: tap(() => {
+    state.clubSheet = { mode: "deleteClub", problem: "" };
+    draw();
+  }),
+  confirmDeleteClub: tap(async () => {
+    const id = state.clubId;
+    try {
+      await deleteClubEverywhere(db, id);
+      await loadEverything(); // the clubs, the teams' links and our own Teams' Club, as saved
+      state.clubSheet = null;
+      state.clubId = null;
+      goTo("clubs");
+    } catch (error) {
+      console.warn("Could not delete the club", error);
+      state.clubSheet.problem = SAVE_PROBLEM;
+      draw();
     }
   }),
   setHistoryTab: tap(async (tab) => {
@@ -1375,7 +1428,7 @@ const actions = {
   }),
   saveTeam: tap(() => {
     // Size and half length are steppers, so their values are already in the form (name is the only text box).
-    const typed = { ...state.teamForm.values, name: document.getElementById("teamName").value }; // GDA-167: keeps the default game settings too
+    const typed = { ...state.teamForm.values, name: document.getElementById("teamName").value, clubId: Number(document.getElementById("teamClub")?.value) || null }; // GDA-220: Club, "" = No club // GDA-167: keeps the default game settings too
     const cleaned = cleanTeamForm(typed.name, typed.size, typed.minutes);
     if (!cleaned.ok) {
       state.teamForm = { ...state.teamForm, values: typed, errors: cleaned.errors };
@@ -1384,11 +1437,11 @@ const actions = {
     }
     const logo = state.teamForm.logo; // undefined = unchanged, a picture, or null = remove
     if (state.teamForm.mode === "add") {
-      const toSave = teamValuesToSave(cleaned.values, typed.defaults, null);
+      const toSave = { ...teamValuesToSave(cleaned.values, typed.defaults, null), clubId: typed.clubId };
       saveTeamThenHome(async () => applyLogo(await addTeam(db, toSave), logo));
     } else {
       saveTeamThenHome(async () => {
-        await updateTeam(db, state.currentTeamId, teamValuesToSave(cleaned.values, typed.defaults, currentTeam()));
+        await updateTeam(db, state.currentTeamId, { ...teamValuesToSave(cleaned.values, typed.defaults, currentTeam()), clubId: typed.clubId });
         return applyLogo(state.currentTeamId, logo);
       });
     }
@@ -1640,11 +1693,11 @@ async function saveThenGoTo(saveChange, screen, problem = SAVE_PROBLEM, afterSav
   goTo(screen);
 }
 
-/** GDA-168: saves the team list, then closes the sheet. If the save fails the sheet stays, with a message. */
-async function saveClubList(list) {
+/** GDA-168/220: saves the team or club list, then closes the sheet. If the save fails the sheet stays, with a message. */
+async function saveClubList(save, apply) {
   try {
-    await saveOpposition(db, list);
-    state.oppositionTeams = list;
+    await save();
+    apply();
     state.clubSheet = null;
   } catch (error) {
     console.warn("Could not save the team list", error);

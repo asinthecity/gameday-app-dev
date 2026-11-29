@@ -13,6 +13,7 @@ import { gamesPlayed, goalDifferenceText, historyRows, resultRows, teamRecord } 
 import { checkFormation, formatFormationDigits, formationOf, pitchRows } from "./formation-rules.js";
 import { EXPORT_HINT } from "./export-rules.js";
 import { canSaveName, initialsFor } from "./squad-rules.js";
+import { isNewName, matching, sortedList, tidyName } from "./opposition-rules.js";
 import { baseScale, dragBy, zoomAbout, MAX_ZOOM } from "./photo-rules.js";
 import { previewCanvas } from "./photo-image.js";
 import { RESTORE_ASK } from "./backup-rules.js";
@@ -511,6 +512,7 @@ function homeScreen(state, actions) {
         hasPlayers ? h("button", { class: "mi squadItem", onclick: actions.openSquad }, `Squad (${state.players.length})`) : null,
         h("button", { class: "mi historyItem", onclick: actions.openHistory }, "Season history"), // GDA-187
         h("div", { class: "mhd" }, "App"),
+        h("button", { class: "mi clubsItem", onclick: actions.openClubs }, "Clubs"), // GDA-168: the remembered opposition teams
         h("button", { class: "mi appTour", onclick: actions.appTour }, "App tour"), // GDA-212
         // GDA-189: one CSV of every team's finished games, with a one-line hint on what to do with it.
         h("button", { class: "mi exportData", onclick: actions.exportData }, "Export to spreadsheet"),
@@ -785,7 +787,7 @@ function createGameScreen(state, actions) {
         setCard(
           detailField(form, "date", "Date", { type: "date" }, onChange),
           detailField(form, "kickOff", "Kick-off", { type: "time" }, onChange),
-          detailField(form, "opposition", "Opposition", text, onChange),
+          oppositionField(form, state.oppositionTeams, onChange),
           h("div", { class: "f", id: "f-venueTag" }, h("span", {}, "Home or away"), venueTagChoice(form.venueTag, (tag) => { form.venueTag = tag; onChange(); })),
           detailField(form, "venue", "Field", { ...text, placeholder: "Field" }, onChange, true),
           h(
@@ -809,6 +811,134 @@ function createGameScreen(state, actions) {
       ),
     ],
   };
+}
+
+/**
+ * GDA-168: the Opposition row on New game. It shows the chosen name (or "Choose or type a team") and opens the picker sheet.
+ * Same row look as the other fields. "Needed" shows if the sheet is closed with no team chosen.
+ */
+function oppositionField(form, teams, onChange) {
+  const needed = h("span", { class: "nw", hidden: !form.marked.opposition }, "Needed");
+  const button = h("button", { type: "button", id: "i-opposition", class: "pick" + (form.opposition ? "" : " empty") }, form.opposition || "Choose or type a team");
+  const field = h("div", { class: form.marked.opposition ? "f need" : "f", id: "f-opposition" }, h("label", { for: "i-opposition" }, h("span", {}, "Opposition"), needed), button);
+  const show = () => {
+    needed.hidden = !form.marked.opposition;
+    field.classList.toggle("need", form.marked.opposition);
+    button.textContent = form.opposition || "Choose or type a team";
+    button.classList.toggle("empty", !form.opposition);
+  };
+  button.addEventListener("click", () => {
+    openOppositionPicker(teams, form.opposition, (name) => {
+      form.opposition = name;
+      form.marked.opposition = false;
+      show();
+      onChange();
+    }, () => {
+      form.marked.opposition = isBlank(form.opposition); // closed with nothing chosen: say it is needed
+      show();
+    });
+  });
+  return field;
+}
+
+/**
+ * GDA-168: the Opposition picker sheet. Typing filters the remembered teams (any capitalisation, A-Z); a name not in the
+ * list gets a first row `Add "<typed>" as a new team` that picks it at once. Tapping a row picks it and closes the sheet.
+ * Built on its own (no page redraw while typing, so the keyboard stays up). Nothing is saved here: the team joins the
+ * list only when the game reaches Full Time (R-C2).
+ */
+function openOppositionPicker(teams, current, onPick, onClose) {
+  const input = h("input", { id: "oppQuery", type: "text", class: "pickq", placeholder: "Type to filter or add a name", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", "aria-label": "Opposition" });
+  const rows = h("div", { class: "pickrows", id: "oppRows" });
+  const scrim = h("div", { class: "scrim", id: "oppPicker" }, h("div", { class: "sheet picker" }, h("div", { class: "phead" }, h("h2", {}, "Opposition"), h("button", { type: "button", class: "pkx", id: "closeOpp", "aria-label": "Close" }, "\u2715")), h("div", { class: "pickin" }, input), rows));
+  const close = () => scrim.remove();
+  const pick = (name) => {
+    close();
+    onPick(name);
+  };
+  const row = (name, id, label) => h("button", { type: "button", class: "prow pickrow", "data-pick": id, onclick: () => pick(name) }, h("div", { class: "av c0" }, h("span", { class: "in" }, label)), h("span", { class: "pn" }, id === "new" ? `Add "${name}" as a new team` : name));
+  function fill() {
+    const typed = tidyName(input.value);
+    const found = matching(teams, typed);
+    rows.replaceChildren(...(isNewName(teams, typed) ? [row(typed, "new", "+")] : []), ...found.map((t) => row(t.name, "team", initialsFor(t.name))));
+  }
+  input.addEventListener("input", fill);
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && tidyName(input.value)) {
+      event.preventDefault();
+      const exact = teams.find((t) => t.name.toLowerCase() === tidyName(input.value).toLowerCase());
+      pick(exact ? exact.name : tidyName(input.value)); // Enter does what the first row does
+    }
+  });
+  scrim.querySelector("#closeOpp").addEventListener("click", () => {
+    close();
+    onClose();
+  });
+  input.value = "";
+  fill();
+  document.getElementById("screen").append(scrim);
+  input.focus();
+}
+
+/** GDA-168: ☰ > Clubs. The remembered opposition teams A-Z, with Add a team, and Rename and Delete on each. Played games are never touched (R-C1). */
+function clubsScreen(state, actions) {
+  const list = sortedList(state.oppositionTeams);
+  const sheet = state.clubSheet;
+  const row = (team) =>
+    h(
+      "div",
+      { class: "prow", "data-team-name": team.name },
+      h("div", { class: "av c0" }, h("span", { class: "in" }, initialsFor(team.name))),
+      h("span", { class: "pn" }, team.name),
+      h("button", { type: "button", class: "btn renameTeam", onclick: () => actions.openRenameTeam(team.name) }, "Rename"),
+      h("button", { type: "button", class: "btn deleteTeam", onclick: () => actions.askDeleteOppTeam(team.name) }, "Delete")
+    );
+  return {
+    nodes: [
+      header("Clubs", actions.goHome),
+      h(
+        "div",
+        { class: "body" },
+        h("button", { class: "btn", id: "addOppTeam", onclick: actions.openAddOppTeam }, "Add a team"),
+        list.length ? h("div", { id: "teamNames", class: "teamNames" }, ...list.map(row)) : h("p", { id: "noTeams", class: "ro" }, "No teams yet. A team you play appears here once its game reaches Full Time, or add one now.")
+      ),
+      sheet ? clubSheet(sheet, actions) : null,
+    ],
+  };
+}
+
+/** The Add a team / Rename / Delete sheet on the Clubs screen. */
+function clubSheet(sheet, actions) {
+  if (sheet.mode === "delete") {
+    return h(
+      "div",
+      { class: "scrim", id: "clubSheet" },
+      h(
+        "div",
+        { class: "sheet" },
+        h("h2", {}, `Delete ${sheet.name}?`),
+        h("p", {}, "Games already played keep the name. It only leaves this list."),
+        problemLine(sheet.problem),
+        h("button", { class: "btn del", id: "confirmDeleteOppTeam", onclick: actions.confirmDeleteOppTeam }, "Delete"),
+        h("button", { class: "btn", id: "cancelClubSheet", onclick: actions.cancelClubSheet }, "Cancel")
+      )
+    );
+  }
+  const input = h("input", { id: "clubName", class: "pickq", type: "text", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", placeholder: "Team name", "aria-label": "Team name" });
+  input.value = sheet.draft ?? (sheet.mode === "rename" ? sheet.name : "");
+  return h(
+    "div",
+    { class: "scrim", id: "clubSheet" },
+    h(
+      "div",
+      { class: "sheet" },
+      h("h2", {}, sheet.mode === "add" ? "Add a team" : "Rename team"),
+      input,
+      problemLine(sheet.problem),
+      h("button", { class: "btn pri", id: "confirmClubName", onclick: actions.confirmClubSheet }, sheet.mode === "add" ? "Add" : "Save"),
+      h("button", { class: "btn", id: "cancelClubSheet", onclick: actions.cancelClubSheet }, "Cancel")
+    )
+  );
 }
 
 /**
@@ -2532,6 +2662,7 @@ const SCREENS = {
   home: homeScreen,
   squad: squadScreen,
   history: historyScreen,
+  clubs: clubsScreen,
   add: addScreen,
   edit: editScreen,
   createGame: createGameScreen,

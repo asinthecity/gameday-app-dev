@@ -62,6 +62,8 @@ import { drawClock, drawLineUpActions, drawPairLines, drawScreen, screenHalf, se
 import { shrinkPhoto, loadPhotoBitmap, cropPhoto } from "./photo-image.js";
 import { PHOTO_PROBLEM, cropSource, startCrop } from "./photo-rules.js";
 import { loadPhotos, removePhoto, savePhoto } from "./photo-store.js";
+import { addByHand, removeTeam, renameTeam } from "./opposition-rules.js";
+import { loadOpposition, saveOpposition } from "./opposition-store.js";
 import { loadLogos, removeLogo, saveLogo } from "./logo-store.js";
 import { cleanName } from "./squad-rules.js";
 import { addPlayer, loadSquad, removePlayer, renamePlayer } from "./squad-store.js";
@@ -135,6 +137,8 @@ const state = {
   deleteTeamOpen: false, // The "Delete team?" confirm. Never saved.
   menuId: null, // The game whose ⋯ menu is open. Never saved.
   topMenuOpen: false, // The ☰ menu on Home. Never saved.
+  oppositionTeams: [], // GDA-168: the remembered opposition teams, [{ name }]. Saved in meta; filled at Full Time (R-C2).
+  clubSheet: null, // GDA-168: the Add / Rename / Delete sheet on the Clubs screen: { mode, name, problem }. Never saved.
   teamListOpen: false, // The team list under Home's team line (GDA-157). Never saved.
   fullTimeAsk: false, // "End the game?" is showing on Full Time. Never saved.
   archiveId: null, // The finished game being asked about ("Archive?"). Never saved.
@@ -173,6 +177,7 @@ async function loadEverything() {
   state.seasonMode = (await getMeta(db, SEASON_MODE_KEY)) === "minutes" ? "minutes" : "halves"; // GDA-109
   state.tourSeen = await loadSeen(db); // GDA-212
   state.tourOff = await loadTourOff(db);
+  state.oppositionTeams = await loadOpposition(db); // GDA-168
 }
 
 const LOGO_PROBLEM = "Couldn't save the logo";
@@ -255,6 +260,7 @@ function goTo(screen) {
   state.noteFor = null;
   state.noteDraft = null;
   state.potdOpen = false;
+  state.clubSheet = null;
   if (screen !== "fullTime") {
     state.justSaved = false; // The "Game saved" line goes once I leave Full Time.
   }
@@ -699,6 +705,48 @@ const actions = {
     state.historyTab = "results"; // GDA-185: Results first, same as Home
     state.historySort = { column: "name", descending: false };
     goTo("history");
+  }),
+  // GDA-168: ☰ > Clubs, the remembered opposition teams A-Z. Add, rename and delete change only this list, never a played game (R-C1).
+  openClubs: tap(() => {
+    state.topMenuOpen = false;
+    goTo("clubs");
+  }),
+  openAddOppTeam: tap(() => {
+    state.clubSheet = { mode: "add", name: "", problem: "" };
+    draw();
+  }),
+  openRenameTeam: tap((name) => {
+    state.clubSheet = { mode: "rename", name, draft: name, problem: "" };
+    draw();
+  }),
+  askDeleteOppTeam: tap((name) => {
+    state.clubSheet = { mode: "delete", name, problem: "" };
+    draw();
+  }),
+  cancelClubSheet: tap(() => {
+    state.clubSheet = null;
+    draw();
+  }),
+  // Add or Rename: the typed name is checked by the rules (empty or already in the list is refused with a message).
+  confirmClubSheet: tap(async () => {
+    const sheet = state.clubSheet;
+    if (!sheet || sheet.mode === "delete") {
+      return;
+    }
+    const typed = document.getElementById("clubName")?.value ?? "";
+    const result = sheet.mode === "add" ? addByHand(state.oppositionTeams, typed) : renameTeam(state.oppositionTeams, sheet.name, typed);
+    if (!result.ok) {
+      sheet.draft = typed;
+      sheet.problem = result.message;
+      draw();
+      return;
+    }
+    await saveClubList(result.list);
+  }),
+  confirmDeleteOppTeam: tap(async () => {
+    if (state.clubSheet?.mode === "delete") {
+      await saveClubList(removeTeam(state.oppositionTeams, state.clubSheet.name));
+    }
   }),
   setHistoryTab: tap(async (tab) => {
     state.historyTab = tab === "results" ? "results" : "players";
@@ -1590,6 +1638,19 @@ async function saveThenGoTo(saveChange, screen, problem = SAVE_PROBLEM, afterSav
   saving = false;
   afterSave?.();
   goTo(screen);
+}
+
+/** GDA-168: saves the team list, then closes the sheet. If the save fails the sheet stays, with a message. */
+async function saveClubList(list) {
+  try {
+    await saveOpposition(db, list);
+    state.oppositionTeams = list;
+    state.clubSheet = null;
+  } catch (error) {
+    console.warn("Could not save the team list", error);
+    state.clubSheet.problem = SAVE_PROBLEM;
+  }
+  draw();
 }
 
 /** Reads the chosen file, checks all of it, then replaces everything in one transaction. */

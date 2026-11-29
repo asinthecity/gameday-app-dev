@@ -4,6 +4,7 @@
 import { change, read } from "./db.js";
 import { SWAP, canDeleteGame, gameArchived, FINISHED, isInProgress, hereToggled, dotTurns, firstHalfCopyOf, lineUpMoved, SECOND_HALF, goalAdded, goalRemoved, playedToday, lineupKey, startedSecondHalf, undoneKickOff, isRemovedByUndo, restartedGame, isRemovedByRestartGame, endedHalf, reopenedHalf, benchReordered, planMoved, planBenchReordered, fieldMoved, pairPlanned, pairRemoved, swapEvent, swapUndone, swapped, gamesInOrder, halfEndCancelledEvent, halfEndEvent, halfStartEvent, movedOnto, newGame, nextCreatedOrder, positionChangeEvent, prePlaced, startedFirstHalf, withBenchOrder } from "./game-rules.js";
 import { buildRecord, gameAtFullTime, withRecordCorrected } from "./record-rules.js";
+import { OPPOSITION_KEY, cleanList, withTeam } from "./opposition-rules.js";
 import { squadInOrder } from "./squad-rules.js";
 import { ofTeam, sameTeam, withTeamId } from "./team-rules.js";
 
@@ -353,7 +354,7 @@ function restartWith(db, gameId, ruleFor, isRemoved) {
  * (a double tap) is left exactly as it is: one record only.
  */
 export function fullTime(db, gameId) {
-  return change(db, ["games", "events", "players"], (tx) => {
+  return change(db, ["games", "events", "players", "meta"], (tx) => {
     const games = tx.objectStore("games");
     games.get(gameId).onsuccess = (found) => {
       const game = found.target.result;
@@ -369,6 +370,11 @@ export function fullTime(db, gameId) {
           const record = buildRecord(game, squadOf(players.target.result, game), events.target.result);
           if (record) {
             games.put(gameAtFullTime(game, record));
+            // GDA-168 (R-C2): the opposition joins the remembered teams only now, in the same all-or-nothing save.
+            const meta = tx.objectStore("meta");
+            meta.get(OPPOSITION_KEY).onsuccess = (saved) => {
+              meta.put({ key: OPPOSITION_KEY, value: withTeam(cleanList(saved.target.result?.value), game.opposition) });
+            };
           } else {
             tx.abort();
           }

@@ -46,6 +46,8 @@ const APP_FILES = [
   "./js/game-store.js",
   "./js/interchange-rules.js",
   "./js/logo-store.js",
+  "./js/opposition-rules.js",
+  "./js/opposition-store.js",
   "./js/main.js",
   "./js/persistence.js",
   "./js/photo-image.js",

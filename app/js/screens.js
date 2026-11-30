@@ -942,12 +942,17 @@ function clubSelect(id, clubs, clubId, onChange) {
   return box;
 }
 
+/** GDA-221: the round picture at the left of a Clubs row: the club's logo when it has one, otherwise the initials disc as before. */
+function rowDisc(name, logo) {
+  return logo ? teamLogo(name, logo, "rowLogo") : h("div", { class: "av c0" }, h("span", { class: "in" }, initialsFor(name)));
+}
+
 /** One opposition team row, with Rename (the team's edit sheet) and Delete. */
-function teamRow(team, actions) {
+function teamRow(team, actions, logo = null) {
   return h(
     "div",
     { class: "prow", "data-team-name": team.name },
-    h("div", { class: "av c0" }, h("span", { class: "in" }, initialsFor(team.name))),
+    rowDisc(team.name, logo),
     h("span", { class: "pn" }, team.name),
     h("button", { type: "button", class: "btn renameTeam", onclick: () => actions.openRenameTeam(team.name) }, "Edit"),
     h("button", { type: "button", class: "btn deleteTeam", onclick: () => actions.askDeleteOppTeam(team.name) }, "Delete")
@@ -978,7 +983,7 @@ function clubsScreen(state, actions) {
         h("button", { class: "btn", id: "addClub", onclick: actions.openAddClub }, "Add a club"),
         h("button", { class: "btn", id: "addOppTeam", onclick: actions.openAddOppTeam }, "Add a team"),
         clubs.length
-          ? h("div", { id: "clubNames", class: "teamNames" }, ...clubs.map((c) => h("button", { type: "button", class: "prow pickrow", "data-club-id": String(c.id), onclick: () => actions.openClub(c.id) }, h("div", { class: "av c0" }, h("span", { class: "in" }, initialsFor(c.name))), h("span", { class: "pn" }, c.name), h("span", {}, "\u203a"))))
+          ? h("div", { id: "clubNames", class: "teamNames" }, ...clubs.map((c) => h("button", { type: "button", class: "prow pickrow", "data-club-id": String(c.id), onclick: () => actions.openClub(c.id) }, rowDisc(c.name, logoOfClub(state.clubLogos, c)), h("span", { class: "pn" }, c.name), h("span", {}, "\u203a"))))
           : null,
         loose.length ? h("div", { class: "swhead" }, "Teams with no club") : null,
         loose.length ? h("div", { id: "teamNames", class: "teamNames" }, ...loose.map((t) => teamRow(t, actions))) : null,
@@ -1022,7 +1027,7 @@ function clubScreen(state, actions) {
         clubLogoBlock(club, state.clubLogos, actions),
         h("button", { class: "btn", id: "renameClub", onclick: actions.openRenameClub }, "Rename club"),
         h("div", { class: "swhead" }, "Teams"),
-        teams.length ? h("div", { id: "teamNames", class: "teamNames" }, ...teams.map((t) => teamRow(t, actions))) : h("p", { id: "noTeams", class: "ro" }, "No teams in this club yet."),
+        teams.length ? h("div", { id: "teamNames", class: "teamNames" }, ...teams.map((t) => teamRow(t, actions, logoOfClub(state.clubLogos, club)))) : h("p", { id: "noTeams", class: "ro" }, "No teams in this club yet."),
         h("button", { class: "btn" , id: "addOppTeam", onclick: actions.openAddOppTeam }, "Add a team"),
         // GDA-158: this club's fields, with Add a field, Edit and Delete.
         h("div", { class: "swhead" }, "Fields"),
@@ -1897,7 +1902,7 @@ function goalDialog(state, game, actions) {
     // GDA-108: opens the Summary (the clock keeps running); Back there returns to the game with this pop-up closed.
     headAction: canCorrectFinished(game) ? null : h("button", { class: "pkx txt", id: "openSummary", onclick: actions.openSummary }, "Summary"), // GDA-155: on a finished game you are already on Full Time
     gridTail: ownGoal,
-    middle: h("div", { class: "gagainst" }, h("button", { class: "btn", id: "goalThem", onclick: actions.goalAgainst }, "Opposition goal")),
+    middle: h("div", { class: "gagainst" }, h("button", { class: "btn pri", id: "goalThem", onclick: actions.goalAgainst }, "Opposition goal")),
     footer: h(
       "div",
       { class: "pfoot" },
@@ -2159,7 +2164,7 @@ function fullTimeSheet(actions) {
       "div",
       { class: "sheet" },
       h("h2", {}, "End the game?"),
-      h("p", {}, "It can't be reopened."),
+      h("p", {}, "It can't be restarted. Goals can still be edited."),
       h("button", { class: "btn pri", id: "confirmFullTime", onclick: actions.fullTime }, "End game and save"),
       h("button", { class: "btn", id: "cancelFullTime", onclick: actions.cancelFullTime }, "Cancel")
     )

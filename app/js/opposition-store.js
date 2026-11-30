@@ -3,12 +3,31 @@
 
 import { change, getMeta, setMeta } from "./db.js";
 import { CLUBS_KEY, cleanClubs, deleteClub } from "./club-rules.js";
-import { OPPOSITION_KEY, cleanList } from "./opposition-rules.js";
+import { OPPOSITION_KEY, assignOwners, cleanList } from "./opposition-rules.js";
 import { FIELDS_KEY, cleanFields, clearClubFromFields } from "./field-rules.js";
 
 /** The remembered teams, [{ name }]. Missing or unreadable gives an empty list. */
 export async function loadOpposition(db) {
   return cleanList(await getMeta(db, OPPOSITION_KEY));
+}
+
+/**
+ * R-C8: once, on load: opposition teams with no owning team go to the team that played them, else `fallbackTeamId` (the current team).
+ * Saved in one transaction, and only when something changed. Never reads or writes a game's contents beyond looking.
+ */
+export function giveOppositionOwners(db, fallbackTeamId) {
+  return change(db, ["meta", "games"], (tx) => {
+    const meta = tx.objectStore("meta");
+    meta.get(OPPOSITION_KEY).onsuccess = (saved) => {
+      const before = cleanList(saved.target.result?.value);
+      if (!before.some((t) => t.teamId === undefined)) {
+        return;
+      }
+      tx.objectStore("games").getAll().onsuccess = (games) => {
+        meta.put({ key: OPPOSITION_KEY, value: assignOwners(before, games.target.result, fallbackTeamId) });
+      };
+    };
+  });
 }
 
 /** Saves the whole list (add by hand, rename, delete). One small write. */

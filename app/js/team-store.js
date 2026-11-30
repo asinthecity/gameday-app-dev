@@ -6,6 +6,7 @@ import { firstFormationFor } from "./formation-rules.js";
 import { anyInProgress } from "./game-rules.js";
 import { chooseCurrentTeamId, firstTeamIdOf, ofTeam, splitTeams } from "./team-rules.js";
 import { OLD_SHEET_KEY, teamWithoutSheet } from "./export-rules.js";
+import { OPPOSITION_KEY, cleanList, withoutOwner } from "./opposition-rules.js";
 
 const CURRENT = "currentTeamId";
 
@@ -105,6 +106,8 @@ export function deleteTeam(db, id) {
         };
         teams.delete(id);
         tx.objectStore("logos").delete(id); // Its logo goes too (GDA-126).
+        const meta = tx.objectStore("meta");
+        meta.get(OPPOSITION_KEY).onsuccess = (found) => meta.put({ key: OPPOSITION_KEY, value: withoutOwner(cleanList(found.target.result?.value), id) }); // R-C8: its opposition list goes with it (archiving keeps it)
         tx.objectStore("meta").put({ key: CURRENT, value: remaining[0].id });
       };
     };

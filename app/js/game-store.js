@@ -4,7 +4,7 @@
 import { change, read } from "./db.js";
 import { SWAP, canDeleteGame, gameArchived, FINISHED, isInProgress, hereToggled, dotTurns, firstHalfCopyOf, lineUpMoved, SECOND_HALF, goalAdded, goalRemoved, playedToday, lineupKey, startedSecondHalf, undoneKickOff, isRemovedByUndo, restartedGame, isRemovedByRestartGame, endedHalf, reopenedHalf, benchReordered, planMoved, planBenchReordered, fieldMoved, pairPlanned, pairRemoved, swapEvent, swapUndone, swapped, gamesInOrder, halfEndCancelledEvent, halfEndEvent, halfStartEvent, movedOnto, newGame, nextCreatedOrder, positionChangeEvent, prePlaced, startedFirstHalf, withBenchOrder } from "./game-rules.js";
 import { buildRecord, gameAtFullTime, withRecordCorrected } from "./record-rules.js";
-import { OPPOSITION_KEY, cleanList, withTeam } from "./opposition-rules.js";
+import { OPPOSITION_KEY, cleanList, ofOurTeam, withTeam } from "./opposition-rules.js";
 import { CLUBS_KEY, cleanClubs } from "./club-rules.js";
 import { FIELDS_KEY, cleanFields, groundClubId, withField } from "./field-rules.js";
 import { squadInOrder } from "./squad-rules.js";
@@ -376,13 +376,13 @@ export function fullTime(db, gameId) {
             const meta = tx.objectStore("meta");
             meta.get(OPPOSITION_KEY).onsuccess = (saved) => {
               const before = cleanList(saved.target.result?.value);
-              meta.put({ key: OPPOSITION_KEY, value: withTeam(before, game.opposition) });
+              meta.put({ key: OPPOSITION_KEY, value: withTeam(before, game.opposition, game.teamId) }); // R-C7: the game's own team's list
               // GDA-158 (R-C2, R-C4): the field joins the remembered fields now too, under the club whose ground it is.
               if (game.venue) {
                 meta.get(CLUBS_KEY).onsuccess = (c) => {
                   meta.get(FIELDS_KEY).onsuccess = (f) => {
                     tx.objectStore("teams").get(game.teamId).onsuccess = (t) => {
-                      const clubId = groundClubId(game, before, cleanClubs(c.target.result?.value), t.target.result?.clubId ?? null);
+                      const clubId = groundClubId(game, ofOurTeam(before, game.teamId), cleanClubs(c.target.result?.value), t.target.result?.clubId ?? null);
                       meta.put({ key: FIELDS_KEY, value: withField(cleanFields(f.target.result?.value), game.venue, clubId) });
                     };
                   };

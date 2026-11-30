@@ -403,9 +403,9 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 .hb.ft .hslot { width: var(--s44); height: var(--s44); }
 .fname { text-align: center; font-weight: var(--bold); overflow-wrap: anywhere; }
 
-/* GDA-62: the ABSENT row is always there on the line-up, below the bench; slim when empty. */
-.row.ab.empty { min-height: var(--s22); padding-bottom: var(--s14); }
-.row.ab.empty:after { content: "drag a player here"; display: block; width: 100%; text-align: center; font-size: var(--fs-small); color: var(--muted); }
+/* GDA-62: the ABSENT row is always there on the line-up, below the bench; full height when empty too (a hidden stand-in slot, as the bench). */
+.row.ab.empty { padding: var(--s15) var(--s4) var(--s2); } /* same padding as any .row (the general .empty rule would add more) */
+.row.ab.empty:after { content: "drag a player here"; position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: var(--fs-small); color: var(--muted); }
 [data-zone].drop { outline: var(--s4) solid var(--brand-bright); outline-offset: 0; }
 
 /* Sheet status on a finished game, and Delete on a game not started (GDA-47, GDA-66) */
@@ -875,3 +875,19 @@ button.tl.them { text-align: right; }
 .pickrow.oneline .pn .nm { display: block; overflow: hidden; white-space: nowrap; }
 .pickrow .pn .sub { display: block; font-weight: normal; font-size: var(--fs-small); color: var(--muted); }
 .prow .pn:has(.nm) { overflow: hidden; overflow-wrap: normal; }
+
+/* GDA-168/220 fix-up (version 139): existing tokens only. */
+/* Sheet and picker titles sit 16px in from the sheet edge so they clear the rounded corner. */
+.sheet h2, .phead h2 { padding-left: var(--s16); }
+.sheet p { padding-left: var(--s16); }
+/* Clubs and field names are regular; the opposition team names (in .teamNames .prow outside #clubNames) stay bold. */
+#clubNames .pn, .pickrow.oneline .pn { font-weight: var(--regular); }
+/* Field picker: one left-aligned column, name over club. */
+.pickrow.oneline .pn { display: flex; flex-direction: column; } /* children stretch the full width, text left-aligned, so a long name is still cut to fit */
+.pickrow.oneline .pn .nm { max-width: 100%; margin: 0; padding: 0; text-align: left; font-weight: var(--regular); } /* the general .nm rule centres and bolds (it is for circle names) */
+/* A tap row inside a card (.setrow.rowbtn) keeps the card's rounded edges; the › is the muted .ro. */
+.setcard > .rowbtn { border-radius: 0; }
+/* New game: the native "Game settings" fold. The summary is a normal setrow; the native marker is hidden because the row shows its own ›. */
+details.gameSettings > summary { list-style: none; cursor: pointer; }
+details.gameSettings > summary::-webkit-details-marker { display: none; }
+details.gameSettings > * + * { border-top: var(--bw) solid var(--line); }

@@ -518,9 +518,9 @@ function homeScreen(state, actions) {
         // With no players, "+ Add players" on Home does the job, so the Squad item waits until there is a squad.
         hasPlayers ? h("button", { class: "mi squadItem", onclick: actions.openSquad }, `Squad (${state.players.length})`) : null,
         h("button", { class: "mi historyItem", onclick: actions.openHistory }, "Season history"), // GDA-187
+        h("button", { class: "mi oppItem", onclick: actions.openOppositionTeams }, "Opposition teams"), // GDA-168: the current team's remembered opposition (a Team item)
         h("div", { class: "mhd" }, "App"),
         h("button", { class: "mi clubsItem", onclick: actions.openClubs }, "Clubs"), // GDA-220: clubs, shared by all our teams
-        h("button", { class: "mi oppItem", onclick: actions.openOppositionTeams }, "Opposition teams"), // GDA-168: the current team's remembered opposition
         h("button", { class: "mi appTour", onclick: actions.appTour }, "App tour"), // GDA-212
         // GDA-189: one CSV of every team's finished games, with a one-line hint on what to do with it.
         h("button", { class: "mi exportData", onclick: actions.exportData }, "Export to spreadsheet"),
@@ -785,7 +785,13 @@ function createGameScreen(state, actions) {
     syncNext();
   };
   syncNext();
-  const text = { type: "text", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false" };
+  // The closed "Game settings" row shows the values: "6 min · 3-3-2 · 25 min ›".
+  const summary = h("span", { class: "ro", id: "gameSettingsValues" });
+  const showSummary = () => {
+    const seconds = form.rotationExtraSeconds ? ` ${form.rotationExtraSeconds} s` : "";
+    summary.textContent = `${form.rotationMinutes} min${seconds} \u00b7 ${form.formation} \u00b7 ${form.halfMinutes} min \u203a`;
+  };
+  showSummary();
   return {
     nodes: [
       h("div", { class: "clk bar ctr" }, arrowButton("back", actions.leaveCreateGame), h("h1", {}, "New game"), nextArrow),
@@ -798,21 +804,29 @@ function createGameScreen(state, actions) {
           oppositionField(form, ofOurTeam(state.oppositionTeams, state.currentTeamId), onChange),
           h("div", { class: "f", id: "f-venueTag" }, h("span", {}, "Home or away"), venueTagChoice(form.venueTag, (tag) => { form.venueTag = tag; onChange(); })),
           fieldRow(form, state, onChange),
+          // GDA-168/220 fix-up: Rotation, Formation, Half length and the two carry-over switches fold into one native
+          // details row that shows its values, so Create game sits on screen at 393 x 660. It opens in place.
           h(
-            "div",
-            { class: "f" },
-            h("span", {}, "Rotation"),
-            rotationPicker(form.rotationMinutes, form.rotationExtraSeconds ?? 0, form.halfMinutes, (minutes, seconds) => {
-              form.rotationMinutes = clampRotation(minutes, form.halfMinutes);
-              form.rotationExtraSeconds = snappedSeconds(seconds, form.rotationMinutes, form.halfMinutes);
-            })
-          ),
-          // GDA-127: the first game's shape, starting from the team's last-used one; never read-only here.
-          formationBox({ size: form.playersPerSide, shown: form.formation, disabled: false, onValid: (formation) => { form.formation = formation; } }),
-          // GDA-22: the half length is the team's, fixed for this game. Shown so it is not a surprise.
-          factRow("Half length", `${form.halfMinutes} min`, "halfInfo")
+            "details",
+            { class: "gameSettings", id: "gameSettings", open: !!state.gameSettingsOpen, ontoggle: (event) => { state.gameSettingsOpen = event.target.open; } },
+            h("summary", { class: "setrow" }, h("span", {}, "Game settings"), summary),
+            h(
+              "div",
+              { class: "f" },
+              h("span", {}, "Rotation"),
+              rotationPicker(form.rotationMinutes, form.rotationExtraSeconds ?? 0, form.halfMinutes, (minutes, seconds) => {
+                form.rotationMinutes = clampRotation(minutes, form.halfMinutes);
+                form.rotationExtraSeconds = snappedSeconds(seconds, form.rotationMinutes, form.halfMinutes);
+                showSummary();
+              })
+            ),
+            // GDA-127: the first game's shape, starting from the team's last-used one; never read-only here.
+            formationBox({ size: form.playersPerSide, shown: form.formation, disabled: false, onValid: (formation) => { form.formation = formation; showSummary(); } }),
+            // GDA-22: the half length is the team's, fixed for this game. Shown so it is not a surprise.
+            factRow("Half length", `${form.halfMinutes} min`, "halfInfo"),
+            carryOverSwitches(form, false, actions)
+          )
         ),
-        carryOverSwitches(form, false, actions),
         form.rotationNote ? h("div", { class: "ro", id: "rotNote" }, form.rotationNote) : null,
         make,
         problemLine(state.problem)
@@ -898,7 +912,7 @@ function openPicker({ title, noun, find, isNew, onPick, onClose, fitToRow = fals
     const text = id === "new" ? `Add "${item.name}" as a new ${noun}` : item.name;
     const shown = h("span", { class: "nm", "data-full": text }, text);
     return h("button", { type: "button", class: "prow pickrow" + (fitToRow && id !== "new" ? " oneline" : ""), "data-pick": id, onclick: () => pick(item.name) },
-      h("div", { class: "av c0" }, h("span", { class: "in" }, id === "new" ? "+" : item.avatar ?? initialsFor(item.name))),
+      fitToRow ? null : h("div", { class: "av c0" }, h("span", { class: "in" }, id === "new" ? "+" : item.avatar ?? initialsFor(item.name))), // the field picker has no disc (fields are not teams)
       h("span", { class: "pn" }, shown, item.sub ? h("small", { class: "sub" }, item.sub) : null));
   };
   // A name that fits its row is shown whole; only one that does not fit is cut in the middle.
@@ -948,27 +962,25 @@ function rowDisc(name, logo) {
   return logo ? teamLogo(name, logo, "rowLogo") : h("div", { class: "av c0" }, h("span", { class: "in" }, initialsFor(name)));
 }
 
-/** One opposition team row: the team's club logo (or the team's initials), its club name under it if it has one, Edit and Delete. */
+/** One opposition team row: the team's club logo (or initials), the name (bold), its club under it if it has one, a muted ›. The whole row opens Edit team. */
 function teamRow(team, actions, state) {
   const club = state.clubs.find((c) => c.id === clubOf(state.clubs, team));
   return h(
-    "div",
-    { class: "prow", "data-team-name": team.name },
+    "button",
+    { type: "button", class: "prow pickrow renameTeam", "data-team-name": team.name, onclick: () => actions.openRenameTeam(team.name) },
     rowDisc(team.name, club ? logoOfClub(state.clubLogos, club) : null),
     h("span", { class: "pn" }, team.name, club ? h("small", { class: "sub teamClubName" }, club.name) : null),
-    h("button", { type: "button", class: "btn renameTeam", onclick: () => actions.openRenameTeam(team.name) }, "Edit"),
-    h("button", { type: "button", class: "btn deleteTeam", onclick: () => actions.askDeleteOppTeam(team.name) }, "Delete")
+    h("span", { class: "ro" }, "\u203a")
   );
 }
 
-/** One field row on a club's page, with Edit (rename) and Delete. */
+/** One field row on a club's page: the name (regular) and a muted ›; the whole row opens Edit field. */
 function fieldListRow(field, actions) {
   return h(
-    "div",
-    { class: "prow", "data-field-name": field.name },
-    h("span", { class: "pn" }, field.name),
-    h("button", { type: "button", class: "btn renameField", onclick: () => actions.openRenameField(field.name) }, "Edit"),
-    h("button", { type: "button", class: "btn deleteField", onclick: () => actions.askDeleteField(field.name) }, "Delete")
+    "button",
+    { type: "button", class: "setrow rowbtn renameField", "data-field-name": field.name, onclick: () => actions.openRenameField(field.name) },
+    h("span", {}, field.name),
+    h("span", { class: "ro" }, "\u203a")
   );
 }
 
@@ -983,7 +995,7 @@ function clubsScreen(state, actions) {
         { class: "body" },
         h("button", { class: "btn", id: "addClub", onclick: actions.openAddClub }, "Add a club"),
         clubs.length
-          ? h("div", { id: "clubNames", class: "teamNames" }, ...clubs.map((c) => h("button", { type: "button", class: "prow pickrow", "data-club-id": String(c.id), onclick: () => actions.openClub(c.id) }, rowDisc(c.name, logoOfClub(state.clubLogos, c)), h("span", { class: "pn" }, c.name), h("span", {}, "\u203a"))))
+          ? h("div", { id: "clubNames", class: "teamNames" }, ...clubs.map((c) => h("button", { type: "button", class: "prow pickrow", "data-club-id": String(c.id), onclick: () => actions.openClub(c.id) }, rowDisc(c.name, logoOfClub(state.clubLogos, c)), h("span", { class: "pn" }, c.name), h("span", { class: "ro" }, "\u203a"))))
           : h("p", { id: "noClubs", class: "ro" }, "No clubs yet. Add one to group teams and fields.")
       ),
       state.clubSheet ? clubSheet(state.clubSheet, state, actions) : null,
@@ -1011,8 +1023,8 @@ function oppositionScreen(state, actions) {
 }
 
 /** GDA-221: the logo row of a club's page: the picture or initials disc, Add / Replace / Remove logo. Like logoBlock. */
-function clubLogoBlock(club, stored, actions) {
-  const shown = logoOfClub(stored, club);
+function clubLogoBlock(club, stored, actions, pending = null) {
+  const shown = pending ?? logoOfClub(stored, club); // `pending`: the logo picked in Add mode, before the club exists
   const picker = h("input", { type: "file", accept: "image/*", id: "clubLogoFile", hidden: true, onchange: () => actions.clubLogoPicked(picker.files[0]) });
   return h(
     "div",
@@ -1027,29 +1039,33 @@ function clubLogoBlock(club, stored, actions) {
 
 /** GDA-220: one club, laid out like Team settings: logo, name (an editable field), its fields, a primary Save, then Delete club. No teams list here. */
 function clubScreen(state, actions) {
-  const club = state.clubs.find((c) => c.id === state.clubId);
+  const adding = state.clubAdding; // Add mode: same page, no Fields and no Delete (the club does not exist yet)
+  const club = adding ? { id: 0, name: state.clubDraft ?? "" } : state.clubs.find((c) => c.id === state.clubId);
   if (!club) {
     return clubsScreen(state, actions);
   }
-  const fields = fieldsOfClub(state.fields, club.id);
+  const fields = adding ? [] : fieldsOfClub(state.fields, club.id);
   const input = h("input", { id: "clubNameInput", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "words", class: state.clubError ? "bad" : "" });
+  if (adding) {
+    input.placeholder = "Club name";
+  }
   input.value = state.clubDraft ?? club.name; // what was typed stays if the page is redrawn before Save (R-C9)
   input.addEventListener("input", () => actions.clubNameTyped(input.value));
   return {
     nodes: [
-      header("Club", actions.openClubs), // Back leaves without saving the name
+      header(adding ? "Add a club" : "Club", actions.openClubs), // Back leaves without saving the name
       h(
         "div",
         { class: "body" },
-        clubLogoBlock(club, state.clubLogos, actions),
+        clubLogoBlock(club, state.clubLogos, actions, adding ? state.clubPendingLogo : null),
         setCard(h("div", { class: "f" }, h("label", { for: "clubNameInput" }, h("span", {}, "Club name")), input, state.clubError ? h("p", { class: "problem", role: "alert" }, state.clubError) : null)),
         // GDA-158: this club's fields, with Add a field, Edit and Delete.
-        h("div", { class: "swhead" }, "Fields"),
-        fields.length ? h("div", { id: "fieldNames", class: "teamNames" }, ...fields.map((f) => fieldListRow(f, actions))) : h("p", { id: "noFields", class: "ro" }, "No fields in this club yet."),
-        h("button", { class: "btn", id: "addField", onclick: actions.openAddField }, "Add a field"),
+        adding ? null : h("div", { class: "swhead" }, "Fields"),
+        adding ? null : fields.length ? h("div", { id: "fieldNames" }, setCard(...fields.map((f) => fieldListRow(f, actions)))) : h("p", { id: "noFields", class: "ro" }, "No fields in this club yet."),
+        adding ? null : h("button", { class: "btn", id: "addField", onclick: actions.openAddField }, "Add a field"),
         problemLine(state.problem),
         h("button", { class: "btn pri big", id: "saveClub", onclick: actions.saveClub }, "Save"),
-        h("div", { class: "gapbig" }, h("button", { class: "btn redtext", id: "deleteClub", onclick: actions.askDeleteClub }, "Delete club"))
+        adding ? null : h("div", { class: "gapbig" }, h("button", { class: "btn redtext", id: "deleteClub", onclick: actions.askDeleteClub }, "Delete club"))
       ),
       state.clubSheet ? clubSheet(state.clubSheet, state, actions) : null,
     ],
@@ -1088,18 +1104,22 @@ function clubSheet(sheet, state, actions) {
     );
   }
   const isField = sheet.mode === "addField" || sheet.mode === "renameField";
-  const noun = isField ? "Field" : sheet.mode === "addClub" ? "Club" : "Team";
-  const isClub = isField || sheet.mode === "addClub";
+  const noun = isField ? "Field" : "Team";
+  const isClub = isField;
   const input = h("input", { id: "clubName", class: "pickq", type: "text", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", placeholder: noun + " name", "aria-label": noun + " name" });
   input.value = sheet.draft ?? (sheet.mode === "rename" ? sheet.name : "");
-  const title = { add: "Add a team", rename: "Edit team", addClub: "Add a club", addField: "Add a field", renameField: "Edit field" }[sheet.mode];
+  const title = { add: "Add a team", rename: "Edit team", addField: "Add a field", renameField: "Edit field" }[sheet.mode];
+  const adding = sheet.mode === "add" || sheet.mode === "addField";
+  const cancel = h("button", { class: "btn", id: "cancelClubSheet", onclick: actions.cancelClubSheet }, "Cancel");
+  // Edit: Save, then Cancel | Delete side by side (Delete still asks to confirm). Add: Add, then Cancel full width.
+  const remove = h("button", { class: "btn redtext", id: "deleteFromSheet", onclick: () => (sheet.mode === "renameField" ? actions.askDeleteField(sheet.name) : actions.askDeleteOppTeam(sheet.name)) }, "Delete");
   return sheetOf(
     h("h2", {}, title),
     input,
     isClub ? null : h("div", { class: "f" }, h("label", { for: "teamClub" }, h("span", {}, "Club (optional)")), clubSelect("teamClub", state.clubs, sheet.clubId ?? null, (id) => { sheet.clubId = id; })),
     problemLine(sheet.problem),
-    h("button", { class: "btn pri", id: "confirmClubName", onclick: actions.confirmClubSheet }, sheet.mode === "addClub" || sheet.mode === "addField" ? "Add" : "Save"),
-    h("button", { class: "btn", id: "cancelClubSheet", onclick: actions.cancelClubSheet }, "Cancel")
+    h("button", { class: "btn pri", id: "confirmClubName", onclick: actions.confirmClubSheet }, adding ? "Add" : "Save"),
+    adding ? cancel : h("div", { class: "pair" }, cancel, remove)
   );
 }
 
@@ -1290,7 +1310,7 @@ function lineUpRow(title, rowClass, players, state, canMove, benchTimers = false
   const slots = players.map((player) => playerSlot(player, state, canMove, false, benchTimers, false, dims));
   // An empty BENCH row keeps its normal height (Ben, 2026-11-14): one invisible stand-in slot, built like a real one,
   // so the row measures the same with or without players. It carries no player id, so it can't be dragged or tapped.
-  if (title === "BENCH" && slots.length === 0) {
+  if ((title === "BENCH" || title === "ABSENT") && slots.length === 0) { // GDA-62 fix-up: ABSENT keeps full height too
     const ghost = playerSlot({ id: "", name: "Bench" }, state, false, false, false, false, dims);
     ghost.removeAttribute("data-player");
     ghost.classList.add("ghost");

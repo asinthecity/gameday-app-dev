@@ -145,6 +145,8 @@ const state = {
   fields: [], // GDA-158: the remembered fields, [{ name, clubId? }]. Saved in meta; filled at Full Time (R-C2).
   clubs: [], // GDA-220: the clubs, [{ id, name }]. Saved in meta.
   clubLogos: {}, // GDA-221: clubId -> { name, data }, kept on this phone only (not in Back up data).
+  clubAdding: false, // The club page is in Add mode (no club yet). Never saved.
+  clubPendingLogo: null, // A logo picked in Add mode, kept until Save. Never saved.
   clubId: null, // GDA-220: the club open on the Club screen. Never saved.
   clubDraft: null, // The club name as typed on its page, until Save (R-C9). null = not edited. Never saved.
   clubError: "", // A refusal of the typed club name (empty, or another club has it). Never saved.
@@ -835,12 +837,18 @@ const actions = {
     }
   }),
   // GDA-220: clubs. Add / rename / delete change only the clubs and their teams' links, never a played game (R-C1, R-C3).
+  // Add a club opens the club page in Add mode (no Fields, no Delete); Save returns to the Clubs list.
   openAddClub: tap(() => {
-    state.clubSheet = { mode: "addClub", problem: "" };
-    draw();
+    state.clubId = null;
+    state.clubAdding = true;
+    state.clubPendingLogo = null;
+    state.clubDraft = "";
+    state.clubError = "";
+    goTo("club");
   }),
   openClub: tap((id) => {
     state.clubId = id;
+    state.clubAdding = false;
     state.clubDraft = null;
     state.clubError = "";
     goTo("club");
@@ -848,6 +856,34 @@ const actions = {
   // R-C9: the name is saved only here. Refused (empty, or another club's name) keeps the page open with a message.
   saveClub: tap(async () => {
     const typed = document.getElementById("clubNameInput")?.value ?? state.clubDraft ?? "";
+    if (state.clubAdding) {
+      const added = addClub(state.clubs, typed);
+      if (!added.ok) {
+        state.clubDraft = typed;
+        state.clubError = added.message;
+        draw();
+        return;
+      }
+      try {
+        await saveClubs(db, added.clubs);
+      } catch (error) {
+        console.warn("Could not save the club", error);
+        state.clubDraft = typed;
+        state.clubError = SAVE_PROBLEM;
+        draw();
+        return;
+      }
+      state.clubs = added.clubs;
+      if (state.clubPendingLogo) {
+        keepClubLogos(withClubLogo(state.clubLogos, { id: added.id, name: added.clubs.find((c) => c.id === added.id).name }, state.clubPendingLogo));
+      }
+      state.clubAdding = false;
+      state.clubPendingLogo = null;
+      state.clubDraft = null;
+      state.clubError = "";
+      goTo("clubs");
+      return;
+    }
     const result = renameClub(state.clubs, state.clubId, typed);
     if (!result.ok) {
       state.clubDraft = typed;
@@ -880,11 +916,18 @@ const actions = {
   // GDA-221: a club's logo, picked from photos with the same centre-square cut as a team logo. Saved at once.
   clubLogoPicked: async (file) => {
     const club = state.clubs.find((c) => c.id === state.clubId);
-    if (!file || !club) {
+    if (!file || (!club && !state.clubAdding)) {
       return; // The picker was cancelled: nothing changes.
     }
     try {
       const data = await shrinkPhoto(file);
+      if (state.clubAdding) {
+        state.clubPendingLogo = data; // the club does not exist yet: the logo is kept until Save
+        state.clubDraft = document.getElementById("clubNameInput")?.value ?? state.clubDraft;
+        state.problem = "";
+        draw();
+        return;
+      }
       saveClubLogos(withClubLogo(state.clubLogos, club, data));
       state.clubLogos = withClubLogo(state.clubLogos, club, data);
       state.problem = "";
@@ -895,6 +938,12 @@ const actions = {
     draw();
   },
   removeClubLogo: tap(() => {
+    if (state.clubAdding) {
+      state.clubPendingLogo = null;
+      state.clubDraft = document.getElementById("clubNameInput")?.value ?? state.clubDraft;
+      draw();
+      return;
+    }
     keepClubLogos(withoutClubLogo(state.clubLogos, state.clubId));
     draw();
   }),
@@ -975,6 +1024,7 @@ const actions = {
     // GDA-22: the game takes the team's half length. GDA-167: and starts from the team's default settings
     // (rotation, Formation, the two carry-overs). A rotation longer than the half is lowered, with a note.
     state.form = newGameFormFor(currentTeam());
+    state.gameSettingsOpen = false; // the Game settings fold starts closed each time
     goTo("createGame");
   }),
   leaveCreateGame: tap(() => {

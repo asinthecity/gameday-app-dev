@@ -1,19 +1,24 @@
-// Turns a picked or taken photo into a small centre-cropped square (browser only).
-// Works on the phone, so a big new iPhone photo is stored small.
+// Turns a picked club or team logo into a small picture, kept whole (browser only).
+// Works on the phone, so a big logo file is stored small. (Player photos use cropPhoto below.)
 
-import { PHOTO_QUALITY, PHOTO_SIZE, centreSquare } from "./photo-rules.js";
+import { PHOTO_QUALITY, PHOTO_SIZE, fitInside } from "./photo-rules.js";
 
-/** Finishes with a JPEG data address, or throws if the file cannot be read as a picture. */
+/**
+ * Finishes with a data address, or throws if the file cannot be read as a picture.
+ * GDA-221: a logo is NOT cropped. It is scaled down (never up) to fit inside the same square as a photo,
+ * keeping its shape, with no background added. A JPEG stays a JPEG; anything else (PNG, which may have
+ * see-through parts) is stored as PNG so the see-through parts stay see-through.
+ */
 export async function shrinkPhoto(file) {
   // imageOrientation "from-image" makes an upright picture of a sideways-stored iPhone photo.
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   try {
-    const { x, y, side } = centreSquare(bitmap.width, bitmap.height);
+    const { width, height } = fitInside(bitmap.width, bitmap.height, PHOTO_SIZE);
     const canvas = document.createElement("canvas");
-    canvas.width = PHOTO_SIZE;
-    canvas.height = PHOTO_SIZE;
-    canvas.getContext("2d").drawImage(bitmap, x, y, side, side, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
-    return canvas.toDataURL("image/jpeg", PHOTO_QUALITY);
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, width, height);
+    return file.type === "image/jpeg" ? canvas.toDataURL("image/jpeg", PHOTO_QUALITY) : canvas.toDataURL("image/png");
   } finally {
     bitmap.close();
   }

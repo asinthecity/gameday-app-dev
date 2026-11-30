@@ -3,7 +3,7 @@
 // purpose, so the saved file and the export rows (built from those records) cannot contain one.
 
 import { change, read } from "./db.js";
-import { isStoredPhoto } from "./photo-rules.js";
+import { isStoredLogo } from "./photo-rules.js";
 
 /** Every logo as { teamId: data }. */
 export function loadLogos(db) {
@@ -20,7 +20,7 @@ export function loadLogos(db) {
 
 /** Adds or replaces a team's logo. Refuses anything that is not our own small JPEG. */
 export function saveLogo(db, teamId, data) {
-  if (!isStoredPhoto(data)) {
+  if (!isStoredLogo(data)) {
     return Promise.reject(new Error("Not a logo"));
   }
   return change(db, ["logos"], (tx) => {

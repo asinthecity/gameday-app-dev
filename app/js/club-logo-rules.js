@@ -4,7 +4,7 @@
 // same id can never show the old club's logo: the name must match, otherwise the club shows initials.
 // Saved shape: { [clubId]: { name, data } }.
 
-import { isStoredPhoto } from "./photo-rules.js";
+import { isStoredLogo } from "./photo-rules.js";
 import { tidyName } from "./opposition-rules.js";
 
 const sameName = (a, b) => tidyName(a).toLowerCase() === tidyName(b).toLowerCase();
@@ -19,7 +19,7 @@ export function cleanClubLogos(text) {
   }
   const clean = {};
   for (const [id, entry] of Object.entries(saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {})) {
-    if (Number.isFinite(Number(id)) && typeof entry?.name === "string" && isStoredPhoto(entry.data)) {
+    if (Number.isFinite(Number(id)) && typeof entry?.name === "string" && isStoredLogo(entry.data)) {
       clean[id] = { name: entry.name, data: entry.data };
     }
   }

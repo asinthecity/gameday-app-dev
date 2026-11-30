@@ -12,6 +12,17 @@ export function centreSquare(width, height) {
   return { x: Math.floor((width - side) / 2), y: Math.floor((height - side) / 2), side };
 }
 
+/** A picture scaled down to fit inside a square of `max` pixels, keeping its shape. Never scaled up. */
+export function fitInside(width, height, max) {
+  const scale = Math.min(1, max / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/** True only for a logo we made ourselves: a small JPEG or PNG data address (GDA-221: see-through logos stay PNG). */
+export function isStoredLogo(value) {
+  return isStoredPhoto(value) || (typeof value === "string" && value.startsWith("data:image/png;base64,"));
+}
+
 /** True only for a small picture we made ourselves (a JPEG data address). */
 export function isStoredPhoto(value) {
   return typeof value === "string" && value.startsWith("data:image/jpeg;base64,");

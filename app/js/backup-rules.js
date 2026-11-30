@@ -2,7 +2,7 @@
 // The file is plain JSON: { type, dbVersion, savedAt, stores: { players: [...], ... } }.
 // Photos and logos are stored as text (a JPEG data address), so they travel as they are, byte for byte.
 
-import { isStoredPhoto } from "./photo-rules.js";
+import { isStoredLogo, isStoredPhoto } from "./photo-rules.js";
 
 export const BACKUP_TYPE = "gameday-backup";
 export const NOT_A_BACKUP = "This is not a Game Day backup.";
@@ -38,8 +38,11 @@ function recordOk(store, record) {
   if (key === undefined || key === null || key === "") {
     return false;
   }
-  if (store === "photos" || store === "logos") {
+  if (store === "photos") {
     return isStoredPhoto(record.data);
+  }
+  if (store === "logos") {
+    return isStoredLogo(record.data);
   }
   if (store === "events") {
     return record.gameId !== undefined; // Every event belongs to a game.

@@ -185,9 +185,9 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 .clk { position: relative; z-index: 21; flex: none; display: flex; align-items: center; gap: var(--s8); height: var(--s68); margin: calc(var(--s6) + env(safe-area-inset-top)) var(--s12) 0; padding: var(--s4) var(--s12) var(--s6); border-radius: var(--r-card); background: var(--card); overflow: hidden; }
 /* GDA-141: the clock is a button when the chip beside it is live; it looks exactly like the plain clock. */
 .clockBtn { border: 0; background: transparent; color: inherit; font-family: inherit; padding: 0; margin: 0; cursor: pointer; }
-.clk .ck { flex: none; width: var(--clock-w); text-align: center; }
+.clk .ck { flex: none; width: var(--clock-w); text-align: center; display: flex; justify-content: center; } /* v141: flex centring grows a long time (100:01) equally to both sides; a plain centred block would spill it to the right only */
 .clk b, .clk .clockBtn { font-size: var(--fs-clock); font-weight: var(--bold); line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.clk .ck #clock { display: block; width: 100%; }
+.clk .ck #clock { display: block; flex: none; }
 /* GDA-182 (Ben): when time is up the clock numbers pulse from dark purple to the app's pink and back, eased. Colour only: no size or weight change, so nothing moves. */
 @keyframes clockPulse { 50% { color: var(--tag-off); } }
 .clk #clock.pulse { animation: clockPulse var(--clock-pulse) ease-in-out infinite; }
@@ -882,7 +882,8 @@ button.tl.them { text-align: right; }
 .sheet p { padding-left: var(--s16); }
 /* Clubs and field names are regular; the opposition team names (in .teamNames .prow outside #clubNames) stay bold. */
 #clubNames .pn, .pickrow.oneline .pn { font-weight: var(--regular); }
-/* Field picker: one left-aligned column, name over club. */
+/* Field picker: one left-aligned column, name over club. v141: the text starts 18px in from the row edge, in line with the sheet title (it had no disc, so it sat 8px in). */
+.pickrow.oneline { padding-left: var(--s18); }
 .pickrow.oneline .pn { display: flex; flex-direction: column; } /* children stretch the full width, text left-aligned, so a long name is still cut to fit */
 .pickrow.oneline .pn .nm { max-width: 100%; margin: 0; padding: 0; text-align: left; font-weight: var(--regular); } /* the general .nm rule centres and bolds (it is for circle names) */
 /* A logo in a list row (Clubs, Opposition teams, the Opposition picker) sits in the same 36px box as the initials disc, so names line up. A crest stays whole (contain). */

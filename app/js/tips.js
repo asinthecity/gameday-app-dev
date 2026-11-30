@@ -236,6 +236,11 @@ export function drawTip(state, actions) {
   if (sheets.length > 0 || (n !== 6 && ctx.profileOpen)) {
     return;
   }
+  // GDA-212: the ☰ menu is a pop-up too. Its rows run to Restore data, so the tip waits while it is open and
+  // comes back when it closes (a new phone restoring a backup must always reach Restore data).
+  if (state.topMenuOpen) {
+    return;
+  }
   const targets = targetsFor(n, state);
   if (!targets) {
     return;

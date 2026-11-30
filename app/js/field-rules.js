@@ -30,10 +30,13 @@ const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 
 
 /** The fields for the picker: the relevant club's fields first (A-Z), then every other field A-Z. No club known: all A-Z.
  *  Typed letters filter by name (any capitalisation). A field whose club no longer exists counts as "no club". */
-export function fieldsFor(fields, clubs, clubId, typed = "") {
+export function fieldsFor(fields, clubs, clubId, typed = "", usedNames = []) {
   const wanted = lower(typed);
   const shown = fields.filter((f) => lower(f.name).includes(wanted));
-  const mine = (f) => clubId !== null && clubOf(clubs, f) === clubId;
+  // v143: on Home, a field with no club that one of our own Home games was played on also counts as ours
+  // (fields saved before the team's Club was set stay "no club").
+  const used = new Set(usedNames.map(lower));
+  const mine = (f) => clubId !== null && (clubOf(clubs, f) === clubId || (clubOf(clubs, f) === null && used.has(lower(f.name))));
   return [...shown.filter(mine).sort(byName), ...shown.filter((f) => !mine(f)).sort(byName)];
 }
 

@@ -454,6 +454,10 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 .photoBlock { display: flex; flex-direction: column; align-items: center; gap: var(--s8); }
 .photoBig { width: var(--s96); height: var(--s96); border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; } /* GDA-224: a button on the Club page and Team settings (tap the disc to change the logo) */
 .photoBig .av { font-size: var(--fs-big); }
+button.photoBig { position: relative; }
+.logoBadge { position: absolute; right: 0; bottom: 0; width: var(--s32); height: var(--s32); border-radius: var(--r-round); background: var(--card); color: var(--ink); box-shadow: var(--ring); display: flex; align-items: center; justify-content: center; pointer-events: none; } /* GDA-224: same look as the round white list button on the pitch (.vsw) */
+.logoBadge svg { width: var(--s16); height: var(--s16); }
+button.photoBig .logo.bigLogo.pic { border-radius: 0; object-fit: contain; } /* a picked logo is shown whole, never cropped to a circle (Ben, 2026-12-01); the initials disc stays round */
 .photoNote { margin: 0; font-size: var(--fs-small); color: var(--muted); }
 .photoBlock .btn.redtext { background: var(--btn); }
 

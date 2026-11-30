@@ -49,6 +49,8 @@ const ICONS = {
   arrowDown: ["M12 4v16", "M6 14l6 6 6-6"],
   arrowUp: ["M12 20V4", "M6 10l6-6 6 6"],
   // GDA-48: the Pitch / List switch shows the view it switches TO (list lines, or a small pitch).
+  plus: ["M12 5v14", "M5 12h14"], // GDA-224: the "add a logo" badge
+  pencil: ["M4 20l1-4L16 5l3 3L8 19z", "M14 7l3 3"], // GDA-224: the "change logo" badge
   list: ["M5 7h.01", "M5 12h.01", "M5 17h.01", "M9 7h11", "M9 12h11", "M9 17h11"],
   pitch: ["M5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11A2.5 2.5 0 0 1 5.5 4z", "M12 4v16", "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6"],
   glove: ["M9 13V6.5a1.5 1.5 0 0 1 3 0V11", "M12 11V5a1.5 1.5 0 0 1 3 0v6", "M15 11V6.5a1.5 1.5 0 0 1 3 0V15c0 3-2 5-5 5h-1.5c-2 0-3-1-4-2.5l-3-4.5a1.5 1.5 0 0 1 2.4-1.8L9 13", "M8.5 22h8"],
@@ -264,6 +266,9 @@ function restoreSheet(state, actions) {
   );
 }
 
+/** GDA-224: the small round white badge on the logo circle that shows it can be tapped: "+" with no logo, a pencil with one. Decorative. */
+const logoBadge = (hasLogo) => h("span", { class: "logoBadge", "aria-hidden": "true" }, icon(hasLogo ? "pencil" : "plus"));
+
 /** The logo row of the team form (GDA-126, GDA-224): the picture or initials disc; tapping it opens the phone's file picker. Kept only on Save. */
 function logoBlock(state, actions) {
   const form = state.teamForm;
@@ -273,7 +278,7 @@ function logoBlock(state, actions) {
   return h(
     "div",
     { class: "photoBlock" },
-    h("button", { type: "button", class: "photoBig", id: "logoDisc", "aria-label": "Change logo", onclick: () => picker.click() }, teamLogo(form.values.name, shown, "bigLogo")),
+    h("button", { type: "button", class: "photoBig", id: "logoDisc", "aria-label": "Change logo", onclick: () => picker.click() }, teamLogo(form.values.name, shown, "bigLogo"), logoBadge(!!shown)),
     picker
   );
 }
@@ -891,9 +896,10 @@ function fieldPickerSetup(state, venueTag, opposition) {
   const team = state.teams?.find((t) => t.id === state.currentTeamId);
   // Away: the opposition team's club; Home: our club; otherwise none known (all fields A-Z).
   const clubId = groundClubId({ venueTag, opposition }, ofOurTeam(state.oppositionTeams, state.currentTeamId), state.clubs, team?.clubId ?? null);
+  const homeVenues = (state.games ?? []).filter((g) => g.venueTag === "Home" && g.venue).map((g) => g.venue); // v143: grounds of our own Home games
   return {
     title: "Field", noun: "field", fitToRow: true,
-    find: (typed) => fieldsFor(state.fields, state.clubs, clubId, typed).map((f) => ({ name: f.name, sub: state.clubs.find((c) => c.id === clubOf(state.clubs, f))?.name ?? "" })),
+    find: (typed) => fieldsFor(state.fields, state.clubs, clubId, typed, venueTag === "Home" ? homeVenues : []).map((f) => ({ name: f.name, sub: state.clubs.find((c) => c.id === clubOf(state.clubs, f))?.name ?? "" })),
     isNew: (typed) => isNewField(state.fields, typed),
   };
 }
@@ -1045,7 +1051,7 @@ function clubLogoBlock(club, stored, actions, pending = null, adding = false) {
   return h(
     "div",
     { class: "photoBlock" },
-    h("button", { type: "button", class: "photoBig", id: "clubLogoDisc", "aria-label": adding ? "Choose logo" : "Change logo", onclick: () => picker.click() }, teamLogo(club.name, shown, "bigLogo")),
+    h("button", { type: "button", class: "photoBig", id: "clubLogoDisc", "aria-label": adding ? "Choose logo" : "Change logo", onclick: () => picker.click() }, teamLogo(club.name, shown, "bigLogo"), logoBadge(!!shown)),
     picker
   );
 }

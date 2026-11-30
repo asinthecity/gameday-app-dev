@@ -786,10 +786,12 @@ function createGameScreen(state, actions) {
   };
   syncNext();
   // The closed "Game settings" row shows the values: "6 min · 3-3-2 · 25 min ›".
-  const summary = h("span", { class: "ro", id: "gameSettingsValues" });
+  // The muted › is its own child so the stylesheet can turn it to point down while the fold is open.
+  const summaryText = document.createTextNode("");
+  const summary = h("span", { class: "ro", id: "gameSettingsValues" }, summaryText, " ", h("span", {}, "\u203a"));
   const showSummary = () => {
     const seconds = form.rotationExtraSeconds ? ` ${form.rotationExtraSeconds} s` : "";
-    summary.textContent = `${form.rotationMinutes} min${seconds} \u00b7 ${form.formation} \u00b7 ${form.halfMinutes} min \u203a`;
+    summaryText.data = `${form.rotationMinutes} min${seconds} \u00b7 ${form.formation} \u00b7 ${form.halfMinutes} min`;
   };
   showSummary();
   return {
@@ -801,7 +803,7 @@ function createGameScreen(state, actions) {
         setCard(
           detailField(form, "date", "Date", { type: "date" }, onChange),
           detailField(form, "kickOff", "Kick-off", { type: "time" }, onChange),
-          oppositionField(form, ofOurTeam(state.oppositionTeams, state.currentTeamId), onChange),
+          oppositionField(form, state, onChange),
           h("div", { class: "f", id: "f-venueTag" }, h("span", {}, "Home or away"), venueTagChoice(form.venueTag, (tag) => { form.venueTag = tag; onChange(); })),
           fieldRow(form, state, onChange),
           // GDA-168/220 fix-up: Rotation, Formation, Half length and the two carry-over switches fold into one native
@@ -812,7 +814,7 @@ function createGameScreen(state, actions) {
             h("summary", { class: "setrow" }, h("span", {}, "Game settings"), summary),
             h(
               "div",
-              { class: "f" },
+              { class: "setrow" }, // one line: label left, the two native selects right (same row as Game details' Rotation length)
               h("span", {}, "Rotation"),
               rotationPicker(form.rotationMinutes, form.rotationExtraSeconds ?? 0, form.halfMinutes, (minutes, seconds) => {
                 form.rotationMinutes = clampRotation(minutes, form.halfMinutes);
@@ -864,37 +866,52 @@ function pickRow({ form, key, label, empty, required, open }, onChange) {
 }
 
 /** GDA-168: the Opposition row on New game. */
-function oppositionField(form, teams, onChange) {
+function oppositionField(form, state, onChange) {
   return pickRow({
     form, key: "opposition", label: "Opposition", empty: "Choose or type a team", required: true,
-    open: (current, onPick, onClose) => openPicker({
-      title: "Opposition", noun: "team", onPick, onClose,
-      find: (typed) => matching(teams, typed).map((t) => ({ name: t.name, avatar: initialsFor(t.name) })),
-      isNew: (typed) => isNewName(teams, typed),
-    }),
+    open: (current, onPick, onClose) => openPicker({ ...oppositionPickerSetup(state), onPick, onClose }),
   }, onChange);
+}
+
+/**
+ * The Opposition picker's rows and rules, shared by New game and the Game details page (so the two cannot drift apart again).
+ * Each row is the same row as ☰ > Opposition teams (teamRow): logo or initials disc, bold team name, the club's name under it.
+ */
+function oppositionPickerSetup(state) {
+  const teams = ofOurTeam(state.oppositionTeams, state.currentTeamId);
+  return {
+    title: "Opposition", noun: "team",
+    find: (typed) => matching(teams, typed).map((t) => {
+      const club = state.clubs.find((c) => c.id === clubOf(state.clubs, t));
+      return { name: t.name, disc: rowDisc(t.name, club ? logoOfClub(state.clubLogos, club) : null), sub: club?.name ?? "" };
+    }),
+    isNew: (typed) => isNewName(teams, typed),
+  };
+}
+
+/** The Field picker's rows and rules, shared by New game and the Game details page. The relevant club's fields come first (R-C4). */
+function fieldPickerSetup(state, venueTag, opposition) {
+  const team = state.teams?.find((t) => t.id === state.currentTeamId);
+  // Away: the opposition team's club; Home: our club; otherwise none known (all fields A-Z).
+  const clubId = groundClubId({ venueTag, opposition }, ofOurTeam(state.oppositionTeams, state.currentTeamId), state.clubs, team?.clubId ?? null);
+  return {
+    title: "Field", noun: "field", fitToRow: true,
+    find: (typed) => fieldsFor(state.fields, state.clubs, clubId, typed).map((f) => ({ name: f.name, sub: state.clubs.find((c) => c.id === clubOf(state.clubs, f))?.name ?? "" })),
+    isNew: (typed) => isNewField(state.fields, typed),
+  };
 }
 
 /** GDA-158: the Field row on New game (optional). The picker puts the relevant club's fields first (R-C4). */
 function fieldRow(form, state, onChange) {
   return pickRow({
     form, key: "venue", label: "Field", empty: "Choose or type a field", required: false,
-    open: (current, onPick, onClose) => {
-      // Away: the opposition team's club; Home: our club; otherwise none known (all fields A-Z).
-      const team = state.teams?.find((t) => t.id === state.currentTeamId);
-      const clubId = groundClubId({ venueTag: form.venueTag, opposition: form.opposition }, ofOurTeam(state.oppositionTeams, state.currentTeamId), state.clubs, team?.clubId ?? null);
-      openPicker({
-        title: "Field", noun: "field", onPick, onClose, fitToRow: true,
-        find: (typed) => fieldsFor(state.fields, state.clubs, clubId, typed).map((f) => ({ name: f.name, sub: state.clubs.find((c) => c.id === clubOf(state.clubs, f))?.name ?? "" })),
-        isNew: (typed) => isNewField(state.fields, typed),
-      });
-    },
+    open: (current, onPick, onClose) => openPicker({ ...fieldPickerSetup(state, form.venueTag, form.opposition), onPick, onClose }),
   }, onChange);
 }
 
 /**
  * GDA-168/158: the shared picker sheet (Opposition and Field). `find(typed)` gives the rows to show, in order, as
- * { name, avatar?, sub? }; a typed name that is not in the list (`isNew`) gets a first row `Add "<typed>" as a new <noun>` that
+ * { name, disc?, sub? }; a typed name that is not in the list (`isNew`) gets a first row `Add "<typed>" as a new <noun>` that
  * picks it at once. Tapping a row picks it and closes the sheet. Built on its own (no page redraw while typing, so the
  * keyboard stays up). Nothing is saved here: the item joins its list only when the game reaches Full Time (R-C2).
  * With `fitToRow`, a name that does not fit its row is cut in the middle so its ending stays visible (cutMiddle).
@@ -912,7 +929,7 @@ function openPicker({ title, noun, find, isNew, onPick, onClose, fitToRow = fals
     const text = id === "new" ? `Add "${item.name}" as a new ${noun}` : item.name;
     const shown = h("span", { class: "nm", "data-full": text }, text);
     return h("button", { type: "button", class: "prow pickrow" + (fitToRow && id !== "new" ? " oneline" : ""), "data-pick": id, onclick: () => pick(item.name) },
-      fitToRow ? null : h("div", { class: "av c0" }, h("span", { class: "in" }, id === "new" ? "+" : item.avatar ?? initialsFor(item.name))), // the field picker has no disc (fields are not teams)
+      fitToRow ? null : id === "new" ? h("div", { class: "av c0" }, h("span", { class: "in" }, "+")) : item.disc ?? rowDisc(item.name, null), // the field picker has no disc (fields are not teams)
       h("span", { class: "pn" }, shown, item.sub ? h("small", { class: "sub" }, item.sub) : null));
   };
   // A name that fits its row is shown whole; only one that does not fit is cut in the middle.
@@ -1148,12 +1165,13 @@ function newGameScreen(state, actions) {
             : [
                 detailEditor(game, "date", "Date", { type: "date" }, actions),
                 detailEditor(game, "kickOff", "Kick-off", { type: "time" }, actions),
-                detailEditor(game, "opposition", "Opposition", { type: "text", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false" }, actions),
+                // Same picker button and sheet as New game (oppositionPickerSetup). The game keeps its own copy of the name (R-C1).
+                detailPicker({ id: "ng-opposition", label: "Opposition", value: game.opposition, empty: "Choose or type a team", setup: () => oppositionPickerSetup(state), onChoose: (name) => actions.changeDetails({ opposition: name }) }),
               ]),
           // GDA-105: Home / Away and Field are changed here (they used to be in the cog sheet); locked after Full Time.
           ...(finished
             ? [factRow("Home or away", game.venueTag || "Not set", "ngVenueTag"), factRow("Field", game.venue || "Not set", "ngVenue")]
-            : venueEditor(game, actions))
+            : venueEditor(game, state, actions))
         ),
         setCard(
           factRow("Half length", `${halfOf(game)} min`, "halfInfo"),
@@ -1563,7 +1581,27 @@ function hereDraftPicker(state, actions) {
 }
 
 /**
- * GDA-199: one editable game detail (date, kick-off, opposition), same inputs as the New game form. Saved when the
+ * One picker row on the Game details page of a game that already exists (Opposition, Field): the same button and the same picker
+ * sheet as New game's pickRow (`setup` gives the sheet's rows and rules). A pick is saved at once through `onChoose`.
+ */
+function detailPicker({ id, label, value, empty, setup, onChoose }) {
+  const button = h("button", { type: "button", id, class: "pick" + (value ? "" : " empty") }, value || empty);
+  button.addEventListener("click", () => {
+    openPicker({
+      ...setup(),
+      onPick: (name) => {
+        button.textContent = name;
+        button.classList.remove("empty");
+        onChoose(name);
+      },
+      onClose: () => {},
+    });
+  });
+  return h("div", { class: "f" }, h("label", { for: id }, h("span", {}, label)), button);
+}
+
+/**
+ * GDA-199: one editable game detail (date, kick-off), same inputs as the New game form. Saved when the
  * field is left; a blank value is not saved and the saved one is shown again.
  */
 function detailEditor(game, key, label, inputProps, actions) {
@@ -1587,13 +1625,11 @@ function detailEditor(game, key, label, inputProps, actions) {
  * saved at once. An older game shows its old venue text in Field and has no tag chosen.
  * (The sheet only opens on the game screens, never after Full Time.)
  */
-function venueEditor(game, actions) {
-  const input = h("input", { id: "i-detField", type: "text", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", "aria-label": "Field" });
-  input.value = game.venue ?? "";
-  input.addEventListener("input", () => actions.changeVenue({ venue: input.value }));
+function venueEditor(game, state, actions) {
   return [
     h("div", { class: "setrow" }, h("span", {}, "Home or away"), venueTagChoice(game.venueTag ?? "", (tag) => actions.changeVenue({ venueTag: tag }))),
-    h("div", { class: "f" }, h("span", {}, "Field"), input),
+    // Same picker button and sheet as New game (fieldPickerSetup). Read the game afresh when it opens, so a tag changed a moment ago counts.
+    detailPicker({ id: "i-detField", label: "Field", value: game.venue ?? "", empty: "Choose or type a field", setup: () => { const now = openGame(state) ?? game; return fieldPickerSetup(state, now.venueTag ?? "", now.opposition); }, onChoose: (name) => actions.changeVenue({ venue: name }) }),
   ];
 }
 

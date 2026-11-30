@@ -115,14 +115,14 @@ const state = {
   goalRemoveAsk: null, // GDA-94: the goal whose "Remove this goal?" confirm is showing. Never saved.
   interchange: null, // GDA-121: { events } read when Interchange history opens. Never saved.
   interchangeBack: null, // The screen Interchange history returns to. Never saved.
-  tallySort: { column: "name", descending: false }, // The bench time table's sort. Not remembered.
+  tallySort: { column: "name", descending: false }, // The bench time table's sort. GDA-223: kept in memory while the app is open (not saved to the phone).
   listTab: "game", // GDA-213: the tab of a game's List view ("game" = Interchange history, "season" = Season positions). Never saved; opens on "game".
   listView: false, // GDA-48: the line-up / game shows the List instead of the Pitch. Never saved; every screen opens on the Pitch.
   seasonMode: "halves", // GDA-176/109: halves or minutes, one choice shared by the season List and the player profile; remembered on the phone (meta "seasonMode"), halves the first time
   seasonEvents: {}, // GDA-176: saved events by game, read when the List opens (for minutes)
   historyTab: "results", // GDA-187: the season tabs ("players" or "results"), on Season history and (GDA-185) on Home. Home and Season history both open on Results. Not remembered.
   historySort: { column: "name", descending: false }, // GDA-187: its player table's sort. Not remembered.
-  seasonSort: { column: "name", descending: false }, // GDA-48: the season List's sort. Not remembered.
+  seasonSort: { column: "name", descending: false }, // GDA-48: the season List's sort. GDA-223: kept in memory while the app is open (not saved to the phone).
   summaryBack: null, // The game screen the mid-game Summary returns to (GDA-108). Never saved.
   noteFor: null, // The player whose hold sheet is open (GDA-81), or null. Never saved.
   noteDraft: null, // What is typed in the note box, until Done (null = not typed yet). Never saved.
@@ -1318,9 +1318,8 @@ const actions = {
     try {
       if (game && typeof game.firstHalfStartedAt === "number") {
         state.interchange = { events: await loadGameEvents(db, state.viewId ?? state.gameId) };
-        state.tallySort = { column: "name", descending: false };
+        // GDA-223: the sort is kept (in memory, while the app is open) when Ben toggles out of the List and back in.
       } else {
-        state.seasonSort = { column: "name", descending: false };
         state.seasonEvents = await loadSeasonEvents(db); // the minutes are worked out from these
       }
       state.listView = true;

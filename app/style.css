@@ -349,7 +349,7 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 /* The swap pill (GDA-125): 112 x 60 in the pitch's bottom-right corner, in the keeper's row. One size in every state; only fill, outline and words change.
    GDA-140: the pill and its outer ring fade from white to the OFF-tag pink as Swap Time nears (--pill-fade, 0 to 1, set by drawSwapPill) and stay pink
    when late; no red on the pill. Words always carry the message, not colour alone. */
-.pill { position: absolute; right: var(--s10); bottom: var(--s6); z-index: 6; box-sizing: border-box; width: var(--s64); height: var(--s64); border-radius: var(--r-round); overflow: hidden; --pill-fade: 0; --pill-colour: color-mix(in srgb, var(--tag-off) calc(var(--pill-fade) * 100%), var(--card)); background: var(--pill-colour); color: var(--ink); box-shadow: 0 0 0 var(--s2) var(--card), var(--ring-drop); display: flex; align-items: center; justify-content: center; }
+.pill { position: absolute; right: var(--s10); bottom: var(--s6); z-index: 6; box-sizing: border-box; width: var(--s64); height: var(--s64); border-radius: var(--r-round); overflow: hidden; --pill-fade: 0; --pill-colour: color-mix(in srgb, var(--tag-off) calc(var(--pill-fade) * 100%), var(--card)); background: var(--pill-colour); color: var(--ink); box-shadow: 0 0 0 var(--s2) var(--card), var(--ring-drop), var(--shadow-fab); display: flex; align-items: center; justify-content: center; }
 .pill .ptx { position: relative; display: flex; flex-direction: column; align-items: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pill .lg { font-size: var(--fs-title); font-weight: var(--bold); line-height: var(--s22); }
 .pill .md { font-size: var(--fs-pill-time); font-weight: var(--bold); line-height: var(--s18); }
@@ -362,8 +362,8 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 .pill .pr { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .pill .pr path { fill: none; }
 .pill.timeup .pr { display: none; }
-.pill.timeup { box-shadow: none; }
-.pill.undo { background: var(--btn); box-shadow: var(--ring); }
+.pill.timeup { box-shadow: var(--shadow-fab); }
+.pill.undo { background: var(--btn); box-shadow: var(--ring), var(--shadow-fab); }
 .pill .pu { display: flex; flex-direction: column; align-items: center; font-size: var(--fs-small); font-weight: var(--bold); line-height: var(--s14); } /* GDA-164: round Undo, arrow above the word */
 .pill .pu svg { width: var(--s20); height: var(--s20); }
 /* The keeper's name plate in the pill's row stops short of the pill and of the Settings button (GDA-120), so a long name never reaches either. */
@@ -885,9 +885,17 @@ button.tl.them { text-align: right; }
 /* Field picker: one left-aligned column, name over club. */
 .pickrow.oneline .pn { display: flex; flex-direction: column; } /* children stretch the full width, text left-aligned, so a long name is still cut to fit */
 .pickrow.oneline .pn .nm { max-width: 100%; margin: 0; padding: 0; text-align: left; font-weight: var(--regular); } /* the general .nm rule centres and bolds (it is for circle names) */
+/* A logo in a list row (Clubs, Opposition teams, the Opposition picker) sits in the same 36px box as the initials disc, so names line up. A crest stays whole (contain). */
+.prow .logo.rowLogo { width: var(--s36); height: var(--s36); }
+/* Picker rows: the name sits exactly where it does in the Opposition teams list (the circle-name rule's 2px side padding would push it 2px right of the club line). */
+.pickrow .pn .nm { margin: 0; padding: 0; text-align: left; }
 /* A tap row inside a card (.setrow.rowbtn) keeps the card's rounded edges; the › is the muted .ro. */
 .setcard > .rowbtn { border-radius: 0; }
 /* New game: the native "Game settings" fold. The summary is a normal setrow; the native marker is hidden because the row shows its own ›. */
 details.gameSettings > summary { list-style: none; cursor: pointer; }
 details.gameSettings > summary::-webkit-details-marker { display: none; }
 details.gameSettings > * + * { border-top: var(--bw) solid var(--line); }
+/* The muted › turns to point down while the fold is open (the only hint that it opens). */
+#gameSettingsValues > span { display: inline-block; transition: transform var(--slide-time) ease-out; }
+details.gameSettings[open] #gameSettingsValues > span { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { #gameSettingsValues > span { transition: none; } }

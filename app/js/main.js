@@ -849,6 +849,7 @@ const actions = {
   openClub: tap((id) => {
     state.clubId = id;
     state.clubAdding = false;
+    state.clubPendingLogo = null;
     state.clubDraft = null;
     state.clubError = "";
     goTo("club");
@@ -902,6 +903,10 @@ const actions = {
     }
     state.clubs = result.clubs;
     keepClubLogos(renamedClubLogo(state.clubLogos, state.clubId, result.clubs.find((c) => c.id === state.clubId)?.name)); // the logo follows the rename
+    if (state.clubPendingLogo) {
+      keepClubLogos(withClubLogo(state.clubLogos, result.clubs.find((c) => c.id === state.clubId), state.clubPendingLogo)); // the logo picked on this page, kept now
+    }
+    state.clubPendingLogo = null;
     state.clubDraft = null;
     state.clubError = "";
     goTo("clubs");
@@ -913,40 +918,23 @@ const actions = {
     state.clubSheet = { mode: "deleteClub", problem: "" };
     draw();
   }),
-  // GDA-221: a club's logo, picked from photos with the same centre-square cut as a team logo. Saved at once.
+  // GDA-221, GDA-224: a club's logo, picked from photos with the same centre-square cut as a team logo. Held on this page
+  // and kept only when Save is tapped; Back without Save leaves the logo as it was (an existing club or a new one).
   clubLogoPicked: async (file) => {
     const club = state.clubs.find((c) => c.id === state.clubId);
     if (!file || (!club && !state.clubAdding)) {
       return; // The picker was cancelled: nothing changes.
     }
     try {
-      const data = await shrinkPhoto(file);
-      if (state.clubAdding) {
-        state.clubPendingLogo = data; // the club does not exist yet: the logo is kept until Save
-        state.clubDraft = document.getElementById("clubNameInput")?.value ?? state.clubDraft;
-        state.problem = "";
-        draw();
-        return;
-      }
-      saveClubLogos(withClubLogo(state.clubLogos, club, data));
-      state.clubLogos = withClubLogo(state.clubLogos, club, data);
+      state.clubPendingLogo = await shrinkPhoto(file);
+      state.clubDraft = document.getElementById("clubNameInput")?.value ?? state.clubDraft; // the typed name survives the redraw
       state.problem = "";
     } catch (error) {
-      console.warn("Club logo not saved", error); // the old logo (or initials) stays
+      console.warn("Club logo not read", error); // the old logo (or initials) stays
       state.problem = LOGO_PROBLEM;
     }
     draw();
   },
-  removeClubLogo: tap(() => {
-    if (state.clubAdding) {
-      state.clubPendingLogo = null;
-      state.clubDraft = document.getElementById("clubNameInput")?.value ?? state.clubDraft;
-      draw();
-      return;
-    }
-    keepClubLogos(withoutClubLogo(state.clubLogos, state.clubId));
-    draw();
-  }),
   confirmDeleteClub: tap(async () => {
     const id = state.clubId;
     try {
@@ -1586,10 +1574,6 @@ const actions = {
     }
     drawKeepingTypedTeamName();
   },
-  removeLogo: tap(() => {
-    state.teamForm.logo = null;
-    drawKeepingTypedTeamName();
-  }),
   saveTeam: tap(() => {
     // Size and half length are steppers, so their values are already in the form (name is the only text box).
     const typed = { ...state.teamForm.values, name: document.getElementById("teamName").value, clubId: Number(document.getElementById("teamClub")?.value) || null }; // GDA-220: Club, "" = No club // GDA-167: keeps the default game settings too

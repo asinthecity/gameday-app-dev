@@ -94,6 +94,9 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 /* GDA-168: the Opposition row on New game is a button that opens the picker; it looks like the other fields' boxes. */
 .f .pick { display: block; flex: none; width: var(--s170); min-width: 0; min-height: var(--s44); font-family: inherit; font-size: var(--fs-body); color: var(--ink); background: var(--page); border: var(--bw-signal) solid var(--edge); border-radius: var(--r-pill); padding: var(--s6) var(--s16); margin: var(--s6) 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .f .pick.empty { color: var(--muted); }
+/* GDA-224: a pill that opens a sheet (Opposition, Field) ends in a muted ›; selects keep the phone's own chevron, typed boxes have none. */
+.f button.pick { position: relative; padding-right: var(--s28); }
+.f button.pick::after { content: "\203a"; position: absolute; right: var(--s12); top: 50%; transform: translateY(-50%); color: var(--muted); }
 .f.need .pick { border-color: var(--danger); }
 /* The picker sheet and the Clubs list (GDA-168): the box at the top, the rows scroll under it so the keyboard never hides the first row. */
 .pickin { flex: none; padding: 0 var(--s12) var(--s10); }
@@ -112,6 +115,7 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 /* A wide box (the setup code) takes the rest of the row. */
 .f.wide input { flex: 1; width: auto; }
 .rowbtn { width: 100%; border: 0; background: var(--card); color: var(--ink); font: inherit; text-align: left; }
+.setcard > .rowbtn + .rowbtn { border-top: var(--bw) solid var(--line); } /* GDA-224: .rowbtn's border: 0 wiped the card's divider between Field rows */
 .gapbig { margin-top: var(--s44); }
 /* Destructive action (rule 4): red text on a plain white row, set apart from the main action. The red fill (.btn.del) is only inside a confirmation. */
 .btn.redtext { background: var(--card); border-color: transparent; color: var(--danger); min-height: var(--s54); }
@@ -321,7 +325,7 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 .swlist { display: flex; flex-direction: column; gap: var(--s6); }
 .swhead { padding: var(--s6) var(--s4) 0; }
 .swrow { flex-wrap: nowrap; cursor: pointer; }
-.swrow input { flex: none; margin: 0; }
+.swrow input { flex: none; margin: 0; accent-color: var(--brand-bright); } /* GDA-224: violet switches */
 .swrow:has(input:disabled) { color: var(--muted); cursor: default; }
 .ro { font-size: var(--fs-body); font-weight: var(--regular); color: var(--muted); }
 /* The slim stepper (rule 5): [-] value [+], 44px buttons in one row. */
@@ -330,6 +334,7 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 /* The rotation length (GDA-106): the phone's own pickers for minutes and seconds, side by side. */
 .picks { display: flex; gap: var(--s8); }
 .pick { min-height: var(--s44); font-family: inherit; font-size: var(--fs-body); color: var(--ink); background: var(--page); border: var(--bw-signal) solid var(--edge); border-radius: var(--r-pill); padding: 0 var(--s12); }
+.step .val { font-weight: var(--regular); } /* GDA-224: stepper values are regular */
 .val { min-width: var(--s64); text-align: center; font-size: var(--fs-body); font-weight: var(--bold); white-space: nowrap; }
 .scrim { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 22; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; }
 .sheet { width: 100%; max-width: var(--s393); background: var(--page); border-top: 0; border-radius: var(--r-sheet) var(--r-sheet) 0 0; padding: var(--s16) var(--s12) calc(var(--s14) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: var(--s10); }
@@ -447,7 +452,7 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 .av.pic { overflow: hidden; background: var(--av-photo); }
 .av.pic img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .photoBlock { display: flex; flex-direction: column; align-items: center; gap: var(--s8); }
-.photoBig { width: var(--s96); height: var(--s96); }
+.photoBig { width: var(--s96); height: var(--s96); border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; } /* GDA-224: a button on the Club page and Team settings (tap the disc to change the logo) */
 .photoBig .av { font-size: var(--fs-big); }
 .photoNote { margin: 0; font-size: var(--fs-small); color: var(--muted); }
 .photoBlock .btn.redtext { background: var(--btn); }
@@ -897,6 +902,7 @@ details.gameSettings > summary { list-style: none; cursor: pointer; }
 details.gameSettings > summary::-webkit-details-marker { display: none; }
 details.gameSettings > * + * { border-top: var(--bw) solid var(--line); }
 /* The muted › turns to point down while the fold is open (the only hint that it opens). */
-#gameSettingsValues > span { display: inline-block; transition: transform var(--slide-time) ease-out; }
-details.gameSettings[open] #gameSettingsValues > span { transform: rotate(90deg); }
-@media (prefers-reduced-motion: reduce) { #gameSettingsValues > span { transition: none; } }
+#gameSettingsValues > span:last-child { display: inline-block; transition: transform var(--slide-time) ease-out; }
+details.gameSettings[open] #gameSettingsValues > span:last-child { transform: rotate(90deg); }
+details.gameSettings[open] #gameSettingsValues > span:first-child { display: none; } /* GDA-224: the values summary shows only while the fold is closed */
+@media (prefers-reduced-motion: reduce) { #gameSettingsValues > span:last-child { transition: none; } }

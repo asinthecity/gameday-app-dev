@@ -264,7 +264,7 @@ function restoreSheet(state, actions) {
   );
 }
 
-/** The logo row of the team form (GDA-126): the picture or initials disc, Add / Replace / Remove logo. Like photoBlock. */
+/** The logo row of the team form (GDA-126, GDA-224): the picture or initials disc; tapping it opens the phone's file picker. Kept only on Save. */
 function logoBlock(state, actions) {
   const form = state.teamForm;
   // form.logo: undefined = unchanged, a picture = chosen but not saved yet, null = removed.
@@ -273,11 +273,8 @@ function logoBlock(state, actions) {
   return h(
     "div",
     { class: "photoBlock" },
-    h("div", { class: "photoBig" }, teamLogo(form.values.name, shown, "bigLogo")),
-    h("button", { class: "btn", id: "logoBtn", onclick: () => picker.click() }, shown ? "Replace logo" : "Add logo"),
-    shown ? h("button", { class: "btn redtext", id: "logoRemove", onclick: actions.removeLogo }, "Remove logo") : null,
-    picker,
-    h("p", { class: "photoNote" }, "Stays on this phone only.")
+    h("button", { type: "button", class: "photoBig", id: "logoDisc", "aria-label": "Change logo", onclick: () => picker.click() }, teamLogo(form.values.name, shown, "bigLogo")),
+    picker
   );
 }
 
@@ -342,16 +339,15 @@ function teamFormScreen(state, actions) {
           numberRow("Players per side", "size", { less: "teamSizeLess", more: "teamSizeMore", value: "teamSize" }, MIN_SIDE, MAX_SIDE, (n) => String(n)),
           numberRow("Half length", "minutes", { less: "teamMinutesLess", more: "teamMinutesMore", value: "teamMinutes" }, 1, 90, (n) => `${n} min`),
           // GDA-220: optional Club, the phone's own select. Clubs are added in the menu; there is no "our club" tick (R-C5).
-          h("div", { class: "f" }, h("label", { for: "teamClub" }, h("span", {}, "Club")), clubSelect("teamClub", state.clubs, form.values.clubId, (id) => { form.values.clubId = id; })),
-          h("p", { class: "hint" }, "Clubs are added in \u2630 > Clubs.")
+          h("div", { class: "f" }, h("label", { for: "teamClub" }, h("span", {}, "Club")), clubSelect("teamClub", state.clubs, form.values.clubId, (id) => { form.values.clubId = id; }))
         ),
         // GDA-167: the usual settings a new game starts from; each can still be changed on the New game form.
         h("div", { class: "swhead" }, "Default game settings"),
         setCard(
           h(
             "div",
-            { class: "f" },
-            h("span", {}, "Rotation"),
+            { class: "setrow" }, // label left, the two native selects right: the same row as New game
+            h("span", {}, "Rotation length"),
             rotationPicker(defaults.rotationMinutes, defaults.rotationExtraSeconds ?? 0, MAX_ROTATION, (minutes, seconds) => {
               defaults.rotationMinutes = minutes;
               defaults.rotationExtraSeconds = snappedSeconds(seconds, minutes, MAX_ROTATION);
@@ -788,7 +784,8 @@ function createGameScreen(state, actions) {
   // The closed "Game settings" row shows the values: "6 min · 3-3-2 · 25 min ›".
   // The muted › is its own child so the stylesheet can turn it to point down while the fold is open.
   const summaryText = document.createTextNode("");
-  const summary = h("span", { class: "ro", id: "gameSettingsValues" }, summaryText, " ", h("span", {}, "\u203a"));
+  // The values are in their own first span so the stylesheet can hide them while the fold is open (GDA-224); the › is the last span.
+  const summary = h("span", { class: "ro", id: "gameSettingsValues" }, h("span", {}, summaryText), " ", h("span", {}, "\u203a"));
   const showSummary = () => {
     const seconds = form.rotationExtraSeconds ? ` ${form.rotationExtraSeconds} s` : "";
     summaryText.data = `${form.rotationMinutes} min${seconds} \u00b7 ${form.formation} \u00b7 ${form.halfMinutes} min`;
@@ -815,7 +812,7 @@ function createGameScreen(state, actions) {
             h(
               "div",
               { class: "setrow" }, // one line: label left, the two native selects right (same row as Game details' Rotation length)
-              h("span", {}, "Rotation"),
+              h("span", {}, "Rotation length"),
               rotationPicker(form.rotationMinutes, form.rotationExtraSeconds ?? 0, form.halfMinutes, (minutes, seconds) => {
                 form.rotationMinutes = clampRotation(minutes, form.halfMinutes);
                 form.rotationExtraSeconds = snappedSeconds(seconds, form.rotationMinutes, form.halfMinutes);
@@ -1005,16 +1002,17 @@ function fieldListRow(field, actions) {
 function clubsScreen(state, actions) {
   const clubs = sortedClubs(state.clubs);
   return {
+    fixed: true, // The list scrolls; + Add a club stays on screen, as on Squad (GDA-224).
     nodes: [
       header("Clubs", actions.goHome),
       h(
         "div",
-        { class: "body" },
-        h("button", { class: "btn", id: "addClub", onclick: actions.openAddClub }, "Add a club"),
+        { class: "list" },
         clubs.length
           ? h("div", { id: "clubNames", class: "teamNames" }, ...clubs.map((c) => h("button", { type: "button", class: "prow pickrow", "data-club-id": String(c.id), onclick: () => actions.openClub(c.id) }, rowDisc(c.name, logoOfClub(state.clubLogos, c)), h("span", { class: "pn" }, c.name), h("span", { class: "ro" }, "\u203a"))))
           : h("p", { id: "noClubs", class: "ro" }, "No clubs yet. Add one to group teams and fields.")
       ),
+      h("div", { class: "acts" }, h("button", { class: "btn pri", id: "addClub", onclick: actions.openAddClub }, "+ Add a club")),
       state.clubSheet ? clubSheet(state.clubSheet, state, actions) : null,
     ],
   };
@@ -1024,33 +1022,31 @@ function clubsScreen(state, actions) {
 function oppositionScreen(state, actions) {
   const teams = sortedList(ofOurTeam(state.oppositionTeams, state.currentTeamId));
   return {
+    fixed: true, // The list scrolls; + Add a team stays on screen, as on Squad (GDA-224).
     nodes: [
       header("Opposition teams", actions.goHome),
       h(
         "div",
-        { class: "body" },
-        h("button", { class: "btn", id: "addOppTeam", onclick: actions.openAddOppTeam }, "Add a team"),
+        { class: "list" },
         teams.length
           ? h("div", { id: "teamNames", class: "teamNames" }, ...teams.map((t) => teamRow(t, actions, state)))
           : h("p", { id: "noTeams", class: "ro" }, "No opposition teams yet. A team you play appears here once its game reaches Full Time, or add one now."),
       ),
+      h("div", { class: "acts" }, h("button", { class: "btn pri", id: "addOppTeam", onclick: actions.openAddOppTeam }, "+ Add a team")),
       state.clubSheet ? clubSheet(state.clubSheet, state, actions) : null,
     ],
   };
 }
 
-/** GDA-221: the logo row of a club's page: the picture or initials disc, Add / Replace / Remove logo. Like logoBlock. */
-function clubLogoBlock(club, stored, actions, pending = null) {
-  const shown = pending ?? logoOfClub(stored, club); // `pending`: the logo picked in Add mode, before the club exists
+/** GDA-221, GDA-224: the logo row of a club's page: the picture or initials disc; tapping it opens the file picker. Like logoBlock. */
+function clubLogoBlock(club, stored, actions, pending = null, adding = false) {
+  const shown = pending ?? logoOfClub(stored, club); // `pending`: a logo picked on this page, kept only when Save is tapped
   const picker = h("input", { type: "file", accept: "image/*", id: "clubLogoFile", hidden: true, onchange: () => actions.clubLogoPicked(picker.files[0]) });
   return h(
     "div",
     { class: "photoBlock" },
-    h("div", { class: "photoBig" }, teamLogo(club.name, shown, "bigLogo")),
-    h("button", { class: "btn", id: "clubLogoBtn", onclick: () => picker.click() }, shown ? "Replace logo" : "Add logo"),
-    shown ? h("button", { class: "btn redtext", id: "clubLogoRemove", onclick: actions.removeClubLogo }, "Remove logo") : null,
-    picker,
-    h("p", { class: "photoNote" }, "Stays on this phone only.")
+    h("button", { type: "button", class: "photoBig", id: "clubLogoDisc", "aria-label": adding ? "Choose logo" : "Change logo", onclick: () => picker.click() }, teamLogo(club.name, shown, "bigLogo")),
+    picker
   );
 }
 
@@ -1074,7 +1070,7 @@ function clubScreen(state, actions) {
       h(
         "div",
         { class: "body" },
-        clubLogoBlock(club, state.clubLogos, actions, adding ? state.clubPendingLogo : null),
+        clubLogoBlock(club, state.clubLogos, actions, state.clubPendingLogo, adding),
         setCard(h("div", { class: "f" }, h("label", { for: "clubNameInput" }, h("span", {}, "Club name")), input, state.clubError ? h("p", { class: "problem", role: "alert" }, state.clubError) : null)),
         // GDA-158: this club's fields, with Add a field, Edit and Delete.
         adding ? null : h("div", { class: "swhead" }, "Fields"),
@@ -1120,23 +1116,22 @@ function clubSheet(sheet, state, actions) {
       h("button", { class: "btn", id: "cancelClubSheet", onclick: actions.cancelClubSheet }, "Cancel")
     );
   }
+  // GDA-224: Add / Edit sheets: title and X, one labelled card (Name, and Club for a team), Add or Save, then Delete (edit only). No Cancel: the X closes.
   const isField = sheet.mode === "addField" || sheet.mode === "renameField";
-  const noun = isField ? "Field" : "Team";
-  const isClub = isField;
-  const input = h("input", { id: "clubName", class: "pickq", type: "text", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", placeholder: noun + " name", "aria-label": noun + " name" });
+  const input = h("input", { id: "clubName", type: "text", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", "aria-label": (isField ? "Field" : "Team") + " name" });
   input.value = sheet.draft ?? (sheet.mode === "rename" ? sheet.name : "");
   const title = { add: "Add a team", rename: "Edit team", addField: "Add a field", renameField: "Edit field" }[sheet.mode];
   const adding = sheet.mode === "add" || sheet.mode === "addField";
-  const cancel = h("button", { class: "btn", id: "cancelClubSheet", onclick: actions.cancelClubSheet }, "Cancel");
-  // Edit: Save, then Cancel | Delete side by side (Delete still asks to confirm). Add: Add, then Cancel full width.
-  const remove = h("button", { class: "btn redtext", id: "deleteFromSheet", onclick: () => (sheet.mode === "renameField" ? actions.askDeleteField(sheet.name) : actions.askDeleteOppTeam(sheet.name)) }, "Delete");
+  const remove = h("button", { class: "btn redtext gapbig", id: "deleteFromSheet", onclick: () => (sheet.mode === "renameField" ? actions.askDeleteField(sheet.name) : actions.askDeleteOppTeam(sheet.name)) }, "Delete");
   return sheetOf(
-    h("h2", {}, title),
-    input,
-    isClub ? null : h("div", { class: "f" }, h("label", { for: "teamClub" }, h("span", {}, "Club (optional)")), clubSelect("teamClub", state.clubs, sheet.clubId ?? null, (id) => { sheet.clubId = id; })),
+    sheetHead(title, actions.cancelClubSheet, "clubSheetX"),
+    setCard(
+      h("div", { class: "f" }, h("label", { for: "clubName" }, h("span", {}, "Name")), input),
+      isField ? null : h("div", { class: "f" }, h("label", { for: "teamClub" }, h("span", {}, "Club")), clubSelect("teamClub", state.clubs, sheet.clubId ?? null, (id) => { sheet.clubId = id; }))
+    ),
     problemLine(sheet.problem),
     h("button", { class: "btn pri", id: "confirmClubName", onclick: actions.confirmClubSheet }, adding ? "Add" : "Save"),
-    adding ? cancel : h("div", { class: "pair" }, cancel, remove)
+    adding ? null : remove
   );
 }
 
@@ -1177,7 +1172,7 @@ function newGameScreen(state, actions) {
           factRow("Half length", `${halfOf(game)} min`, "halfInfo"),
           // GDA-210: the rotation length picker (same picker and limits as the old cog sheet), read-only once the game is saved.
           finished
-            ? factRow("Rotation", rotationText(rotationSecondsOf(game)), "ngRotation")
+            ? factRow("Rotation length", rotationText(rotationSecondsOf(game)), "ngRotation")
             : h("div", { class: "setrow" }, h("span", {}, "Rotation length"), rotationPicker(clampRotation(game.rotationMinutes ?? 6, halfOf(game)), snappedSeconds(game.rotationExtraSeconds, clampRotation(game.rotationMinutes ?? 6, halfOf(game)), halfOf(game)), halfOf(game), actions.setRotation)),
           formationRow(game, actions),
           hereRow(state, game, actions),

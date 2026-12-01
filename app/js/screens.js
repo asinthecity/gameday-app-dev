@@ -6,6 +6,7 @@
 
 import { trimmedLine } from "./drag.js";
 import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, canCreateGame, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, goalFixOf } from "./game-rules.js";
+import { LIMITS, atLimit, calcResult, lengthText, swapLine, TURNS } from "./rotation-calc-rules.js";
 import { COUNT_NOTE, siteCode } from "./count-rules.js";
 import { TALLY_COLUMNS, interchangeRows, sortTally, tallyRows } from "./interchange-rules.js";
 import { LIST_COLUMNS, listMeasure, listRows } from "./season-list-rules.js";
@@ -773,6 +774,71 @@ function venueTagChoice(current, onPick) {
   return h("div", { class: "vtChoice", id: "vtChoice", role: "radiogroup", "aria-label": "Home or Away" }, ...labels);
 }
 
+/** GDA-159: the "Rotation calculator ›" tap row (the same row as Game settings and Who is here). */
+function calcRow(onOpen) {
+  return h("button", { class: "setrow rowbtn", id: "calcRow", type: "button", onclick: onOpen }, h("span", {}, "Rotation calculator"), h("span", { class: "ro" }, "\u203a"));
+}
+
+/**
+ * GDA-159: the Rotation calculator. One result panel (all centred; the timeline bar is full width) and four steppers.
+ * It writes no setting: there is no "use this" button. state.calc holds the numbers while it is open.
+ */
+function rotCalcScreen(state, actions) {
+  const calc = state.calc;
+  const result = calcResult(calc);
+  // The timeline: one half as a bar, a mark for each swap, hatched where there is spare time at the end.
+  const track = h("div", { class: "calcTrack", id: "calcTrack" });
+  if (!result.none) {
+    const at = (seconds) => `${(seconds / (calc.half * 60)) * 100}%`;
+    result.swaps.forEach((seconds) => track.append(h("span", { class: "calcTick", style: `left: ${at(seconds)}` })));
+    if (result.spare) {
+      track.append(h("span", { class: "calcSpare", style: `width: ${at(result.spare)}` }));
+    }
+  }
+  const stepper = (key, label, text) =>
+    h(
+      "div",
+      { class: "calcCell" },
+      h("span", { class: "ro" }, label),
+      stepControl({
+        ids: { less: `calc-${key}-less`, more: `calc-${key}-more`, value: `calc-${key}` },
+        labels: [`Less ${label}`, `More ${label}`],
+        get: () => (key === "turns" ? TURNS.indexOf(calc.turns) : calc[key]),
+        min: key === "turns" ? 0 : LIMITS[key][0],
+        max: key === "turns" ? TURNS.length - 1 : LIMITS[key][1],
+        text: (value) => (key === "turns" ? (TURNS[value] === 0.5 ? "\u00bd" : String(TURNS[value])) : String(value)),
+        onStep: (change) => actions.stepRotCalc(key, change),
+      })
+    );
+  return {
+    nodes: [
+      h("div", { class: "clk bar ctr" }, arrowButton("back", actions.leaveRotCalc), h("h1", {}, "Rotation calculator"), h("span", { class: "navGap" })),
+      h(
+        "div",
+        { class: "body" },
+        h(
+          "div",
+          { class: "setcard calcPanel", id: "calcResult" },
+          h("div", { class: "ro" }, "Rotation length"),
+          h("div", { class: "calcFigure", id: "calcFigure" }, lengthText(result)),
+          h("p", { class: "calcLine", id: "calcSum" }, result.sumText),
+          result.none ? null : track,
+          result.none ? null : h("p", { class: "calcLine", id: "calcSwaps" }, swapLine(result)),
+          result.note ? h("p", { class: "calcNote", id: "calcNote" }, result.note) : null
+        ),
+        h(
+          "div",
+          { class: "setcard calcSteppers" },
+          stepper("half", "Half length (min)"),
+          stepper("outfield", "Outfield players"),
+          stepper("subs", "Subs"),
+          stepper("turns", "Turns each a half")
+        )
+      ),
+    ],
+  };
+}
+
 function createGameScreen(state, actions) {
   const form = state.form;
   const make = h(
@@ -810,8 +876,7 @@ function createGameScreen(state, actions) {
   // The values are in their own first span so the stylesheet can hide them while the fold is open (GDA-224); the › is the last span.
   const summary = h("span", { class: "ro", id: "gameSettingsValues" }, h("span", {}, summaryText), " ", h("span", {}, "\u203a"));
   const showSummary = () => {
-    const seconds = form.rotationExtraSeconds ? ` ${form.rotationExtraSeconds} s` : "";
-    summaryText.data = `${form.rotationMinutes} min${seconds} \u00b7 ${form.formation} \u00b7 ${form.halfMinutes} min`;
+    summaryText.data = `${form.formation} \u00b7 ${form.halfMinutes} min`; // GDA-159: formation and half length only; Rotation length now sits above the fold
   };
   showSummary();
   const kickOffRow = detailField(form, "kickOff", "Kick-off", { type: "time" }, onChange);
@@ -821,24 +886,25 @@ function createGameScreen(state, actions) {
             "details",
             { class: "gameSettings", id: "gameSettings", open: !!state.gameSettingsOpen, ontoggle: (event) => { state.gameSettingsOpen = event.target.open; } },
             h("summary", { class: "setrow" }, h("span", {}, "Game settings"), summary),
-            h(
-              "div",
-              { class: "setrow" }, // one line: label left, the two native selects right (same row as Game details' Rotation length)
-              h("span", {}, "Rotation length"),
-              rotationPicker(form.rotationMinutes, form.rotationExtraSeconds ?? 0, form.halfMinutes, (minutes, seconds) => {
-                form.rotationMinutes = clampRotation(minutes, form.halfMinutes);
-                form.rotationExtraSeconds = snappedSeconds(seconds, form.rotationMinutes, form.halfMinutes);
-                showSummary();
-              })
-            ),
             // GDA-127: the first game's shape, starting from the team's last-used one; never read-only here.
             formationBox({ size: form.playersPerSide, shown: form.formation, disabled: false, onValid: (formation) => { form.formation = formation; showSummary(); } }),
             // GDA-22: the half length is the team's, fixed for this game. Shown so it is not a surprise.
             factRow("Half length", `${form.halfMinutes} min`, "halfInfo"),
             carryOverSwitches(form, false, actions)
           );
+  // GDA-159: Rotation length moved out of the fold (it is what the calculator informs); the calculator opens from the row under it.
+  const rotationEl = h(
+    "div",
+    { class: "setrow" }, // one line: label left, the two native selects right (same row as Game details' Rotation length)
+    h("span", {}, "Rotation length"),
+    rotationPicker(form.rotationMinutes, form.rotationExtraSeconds ?? 0, form.halfMinutes, (minutes, seconds) => {
+      form.rotationMinutes = clampRotation(minutes, form.halfMinutes);
+      form.rotationExtraSeconds = snappedSeconds(seconds, form.rotationMinutes, form.halfMinutes);
+    })
+  );
+  const calcRowEl = calcRow(() => actions.openRotCalc("createGame"));
   const rotNoteEl = form.rotationNote ? h("div", { class: "ro", id: "rotNote" }, form.rotationNote) : null;
-  byeHidden.push(kickOffRow, venueRow, fieldRowEl, settingsEl, ...(rotNoteEl ? [rotNoteEl] : []));
+  byeHidden.push(kickOffRow, venueRow, fieldRowEl, rotationEl, calcRowEl, settingsEl, ...(rotNoteEl ? [rotNoteEl] : []));
   syncBye();
   return {
     nodes: [
@@ -852,7 +918,9 @@ function createGameScreen(state, actions) {
           oppositionField(form, state, onChange),
           venueRow,
           fieldRowEl,
-          // GDA-168/220 fix-up: Rotation, Formation, Half length and the two carry-over switches fold into one native
+          rotationEl,
+          calcRowEl,
+          // GDA-168/220 fix-up: Formation, Half length and the two carry-over switches fold into one native
           // details row that shows its values, so Create game sits on screen at 393 x 660. It opens in place.
           settingsEl
         ),
@@ -1210,6 +1278,7 @@ function newGameScreen(state, actions) {
           finished
             ? factRow("Rotation length", rotationText(rotationSecondsOf(game)), "ngRotation")
             : h("div", { class: "setrow" }, h("span", {}, "Rotation length"), rotationPicker(clampRotation(game.rotationMinutes ?? 6, halfOf(game)), snappedSeconds(game.rotationExtraSeconds, clampRotation(game.rotationMinutes ?? 6, halfOf(game)), halfOf(game)), halfOf(game), actions.setRotation)),
+          finished ? null : calcRow(() => actions.openRotCalc("newGame")), // GDA-159: until Full Time
           formationRow(game, actions),
           hereRow(state, game, actions),
           // GDA-177: only the row that matters now: the season chart before kick-off, the rotation counts from kick-off until saved.
@@ -2939,6 +3008,7 @@ const SCREENS = {
   edit: editScreen,
   createGame: createGameScreen,
   newGame: newGameScreen,
+  rotCalc: rotCalcScreen,
   half1: halfScreen,
   half2: halfScreen,
   fullTime: fullTimeScreen,

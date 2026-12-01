@@ -60,6 +60,8 @@ import { exportCsv, exportFileName, exportRows, EXPORT_FAILED, NOTHING_TO_EXPORT
 import { shareFile } from "./share-file.js";
 import { backupFileName, BACKUP_FAILED, makeBackup, parseBackup, RESTORE_BUSY, RESTORE_FAILED } from "./backup-rules.js";
 import { countOnOpen } from "./count-send.js";
+import { placeCount } from "./formation-rules.js";
+import { calcPrefill, calcStart, calcToSave, stepCalc, withRotationCalc } from "./rotation-calc-rules.js";
 import { askToKeepDataOnce } from "./persistence.js";
 import { drawClock, drawLineUpActions, drawPairLines, drawScreen, screenHalf, setClubLogoLookup, setLogos, setPhotos, startScoreFlash } from "./screens.js";
 import { shrinkPhoto, loadPhotoBitmap, cropPhoto } from "./photo-image.js";
@@ -154,6 +156,8 @@ const state = {
   clubId: null, // GDA-220: the club open on the Club screen. Never saved.
   clubDraft: null, // The club name as typed on its page, until Save (R-C9). null = not edited. Never saved.
   clubError: "", // A refusal of the typed club name (empty, or another club has it). Never saved.
+  calc: null, // GDA-159: the Rotation calculator's four numbers while it is open: { half, outfield, subs, turns }. Only outfield, subs and turns are saved (on the game or the New game form).
+  calcFrom: null, // GDA-159: the screen the calculator was opened from ("createGame" or "newGame"), where its back arrow goes.
   clubSheet: null, // GDA-168: the Add / Rename / Delete sheet on the Clubs screen: { mode, name, problem }. Never saved.
   teamListOpen: false, // The team list under Home's team line (GDA-157). Never saved.
   fullTimeAsk: false, // "End the game?" is showing on Full Time. Never saved.
@@ -1043,9 +1047,37 @@ const actions = {
     goTo("createGame");
   }),
   leaveCreateGame: tap(() => {
-    state.form = null;
+    state.form = null; // GDA-159: this also drops the calculator's numbers kept on the form
     goTo("home");
   }),
+  // GDA-159: the Rotation calculator, from New game (`from` = "createGame") or from Game details ("newGame"). It is its own screen and
+  // never changes the rotation length or any setting; only its own three numbers are remembered, on the form or on the game.
+  openRotCalc: tap((from) => {
+    const game = from === "newGame" ? openGame() : null;
+    const prefill = game
+      ? calcPrefill({ halfMinutes: halfOf(game), playersPerSide: placeCount(game.formation), playersHere: state.players.filter((p) => !game.absent.includes(p.id)).length })
+      : calcPrefill({ halfMinutes: state.form.halfMinutes, playersPerSide: state.form.playersPerSide, playersHere: state.players.length });
+    state.calc = calcStart(game ? game.rotationCalc : state.form.rotationCalc, prefill);
+    state.calcFrom = from;
+    goTo("rotCalc");
+  }),
+  leaveRotCalc: tap(() => {
+    const back = state.calcFrom;
+    state.calc = null;
+    goTo(back); // New game still holds its form and fold state; Game details is as it was
+  }),
+  stepRotCalc: (key, change) => {
+    state.calc = stepCalc(state.calc, key, change);
+    const saved = calcToSave(state.calc);
+    if (state.calcFrom === "createGame") {
+      state.form.rotationCalc = saved; // kept with the form; saved with the game on Create game, dropped if New game is left
+    } else {
+      const id = state.gameId;
+      state.games = state.games.map((game) => (game.id === id ? withRotationCalc(game, state.calc) : game));
+      changeGame(db, id, (game) => withRotationCalc(game, state.calc)).catch((error) => console.warn("Could not save the calculator numbers", error));
+    }
+    draw();
+  },
   makeGame: tap(() => {
     if (canCreateGame(state.form)) {
       // GDA-219: a bye is saved as a finished game for this Team and we go back to Home; nothing else is opened.

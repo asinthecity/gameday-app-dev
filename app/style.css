@@ -916,3 +916,20 @@ details.gameSettings > * + * { border-top: var(--bw) solid var(--line); }
 details.gameSettings[open] #gameSettingsValues > span:last-child { transform: rotate(90deg); }
 details.gameSettings[open] #gameSettingsValues > span:first-child { display: none; } /* GDA-224: the values summary shows only while the fold is closed */
 @media (prefers-reduced-motion: reduce) { #gameSettingsValues > span:last-child { transition: none; } }
+
+/* GDA-159: the Rotation calculator. One centred result panel (the timeline bar is full width) and four steppers in two columns. */
+.clk.bar .navGap { flex: none; width: var(--s44); height: var(--s44); }
+.calcPanel { padding: var(--s16); text-align: center; overflow: hidden; }
+.calcPanel > * + * { border-top: 0; }
+.calcFigure { font-size: var(--fs-calc); font-weight: var(--bold); line-height: 1; margin: var(--s2) 0 var(--s6); font-variant-numeric: tabular-nums; }
+.calcLine { margin: 0; font-variant-numeric: tabular-nums; }
+.calcTrack { position: relative; height: var(--s22); border-radius: var(--s11); background: var(--btn); margin: var(--s14) 0 var(--s6); }
+.calcTick { position: absolute; top: var(--s3); bottom: var(--s3); width: var(--s4); margin-left: calc(var(--s2) * -1); border-radius: var(--s2); background: var(--brand-bright); }
+.calcSpare { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 0 var(--s11) var(--s11) 0; background: repeating-linear-gradient(45deg, transparent 0 var(--s5), var(--tag-off) var(--s5) var(--s8)); opacity: .35; }
+.calcNote { margin: var(--s6) 0 0; font-size: var(--fs-small); color: var(--danger); }
+.calcSteppers { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s12); padding: var(--s16); }
+.calcSteppers > * + * { border-top: 0; }
+.calcCell { display: flex; flex-direction: column; gap: var(--s4); }
+.calcCell .step { justify-content: space-between; background: var(--page); border-radius: var(--r-pill); padding: var(--s2); }
+.calcCell .step .val { min-width: 0; flex: 1; }
+.setcard > #calcRow { border-top: var(--bw) solid var(--line); } /* .rowbtn's border: 0 would wipe the divider under Rotation length */

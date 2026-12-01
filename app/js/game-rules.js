@@ -5,6 +5,7 @@
 // cannot slip to the day before or after, whatever the phone's zone or region.
 
 import { fitsTeam, formationOf, placeCount, startingFormation } from "./formation-rules.js";
+import { calcToSave } from "./rotation-calc-rules.js";
 
 // Fixed for now (J1-S5 is on the Later list). Stored on each game, so changing
 // them later leaves old games correct.
@@ -160,6 +161,7 @@ export function newGame(form, id, createdOrder, squad, team = null) {
     halfMinutes,
     rotationMinutes: clampRotation(form.rotationMinutes, halfMinutes),
     rotationExtraSeconds: snappedSeconds(form.rotationExtraSeconds, clampRotation(form.rotationMinutes, halfMinutes), halfMinutes),
+    ...(form.rotationCalc ? { rotationCalc: calcToSave(form.rotationCalc) } : {}), // GDA-159: the Rotation calculator's numbers, only if they were changed on New game
     carryRotationOrder: form.carryRotationOrder !== false, // GDA-86: default ON (today's behaviour)
     carryBenchTime: form.carryBenchTime !== false, // GDA-105: a new game starts ON (games already saved keep their own value)
     showSeasonChart: form.showSeasonChart !== false, // GDA-177: copied from the team default when the form is made; this game keeps its own choice

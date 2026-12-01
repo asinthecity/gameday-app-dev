@@ -958,7 +958,7 @@ function openPicker({ title, noun, find, isNew, onPick, onClose, fitToRow = fals
     const text = id === "new" ? `Add "${item.name}" as a new ${noun}` : item.name;
     const shown = h("span", { class: "nm", "data-full": text }, text);
     return h("button", { type: "button", class: "prow pickrow" + (fitToRow && id !== "new" ? " oneline" : ""), "data-pick": id, onclick: () => pick(item.name) },
-      fitToRow || item.noDisc ? null : id === "new" ? h("div", { class: "av c0" }, h("span", { class: "in" }, "+")) : item.disc ?? rowDisc(item.name, null), // the field picker has no disc (fields are not teams)
+      fitToRow ? null : item.noDisc ? h("span", { class: "discSpace", "aria-hidden": "true" }) : id === "new" ? h("div", { class: "av c0" }, h("span", { class: "in" }, "+")) : item.disc ?? rowDisc(item.name, null), // the field picker has no disc (fields are not teams)
       h("span", { class: "pn" }, shown, item.sub ? h("small", { class: "sub" }, item.sub) : null));
   };
   // A name that fits its row is shown whole; only one that does not fit is cut in the middle.

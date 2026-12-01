@@ -57,8 +57,33 @@ export function blankGameForm() {
  */
 export const VENUE_TAGS = ["Home", "Away"];
 
-/** Date, kick-off, opposition and a Home / Away / Other choice are needed. Field is optional. */
+/** GDA-219 (R-C12): "Bye" is built in to the Opposition picker. It is never stored as an opposition team. */
+export const BYE_NAME = "Bye";
+
+/** True if the Opposition text on New game is the built-in Bye (any capitalisation). */
+export function isByeName(text) {
+  return String(text ?? "").trim().toLowerCase() === BYE_NAME.toLowerCase();
+}
+
+/** True for a bye: a finished game marked as a bye. It never counts in the season (countsInSeason). */
+export function isBye(game) {
+  return Boolean(game) && game.bye === true;
+}
+
+/**
+ * GDA-219: a bye as a game of one of our Teams. Finished at once, with no opposition, score, line-up or record figures.
+ * It has a small record (date only, no players) so it can be listed and archived like any finished game; countsInSeason
+ * leaves it out of every figure.
+ */
+export function newBye(form, id, createdOrder) {
+  return { id, createdOrder, state: FINISHED, bye: true, date: form.date, kickOff: "", opposition: BYE_NAME, record: { date: form.date, opposition: BYE_NAME, players: [] } };
+}
+
+/** Date, kick-off, opposition and a Home / Away / Other choice are needed. Field is optional. A bye needs only a date. */
 export function canCreateGame(form) {
+  if (isByeName(form.opposition)) {
+    return !isBlank(form.date);
+  }
   return [form.date, form.kickOff, form.opposition].every((detail) => !isBlank(detail)) && VENUE_TAGS.includes(form.venueTag);
 }
 

@@ -8,7 +8,7 @@
 
 import { AREAS } from "./season-rules.js";
 import { countsInSeason, ABSENT_NAME } from "./record-rules.js";
-import { finishedNewestFirst } from "./game-rules.js";
+import { finishedNewestFirst, isBye } from "./game-rules.js";
 
 /** W, D or L from this team's point of view (its goals are first). */
 export function resultLetter(us, them) {
@@ -41,9 +41,12 @@ export function goalDifferenceText(n) {
   return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0";
 }
 
-/** Every counted game as a result row, newest first (the order Home uses). */
+/** Every counted game as a result row, newest first (the order Home uses). A bye (GDA-219) is listed too, as { bye: true } with no score or letter, but it is never counted. */
 export function resultRows(games) {
-  return finishedNewestFirst(countedGames(games)).map((game) => {
+  return finishedNewestFirst(games.filter((game) => countsInSeason(game) || (isBye(game) && !game.archived))).map((game) => {
+    if (isBye(game)) {
+      return { id: game.id, date: game.date, bye: true };
+    }
     const us = Number(game.record.us) || 0;
     const them = Number(game.record.them) || 0;
     return { id: game.id, date: game.record.date ?? game.date, opposition: game.record.opposition ?? game.opposition, letter: resultLetter(us, them), us, them };

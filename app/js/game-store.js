@@ -2,7 +2,7 @@
 // fully saved or not changed at all. See game-rules.js for what a game holds.
 
 import { change, read } from "./db.js";
-import { SWAP, canDeleteGame, gameArchived, FINISHED, isInProgress, hereToggled, dotTurns, firstHalfCopyOf, lineUpMoved, SECOND_HALF, goalAdded, goalRemoved, playedToday, lineupKey, startedSecondHalf, undoneKickOff, isRemovedByUndo, restartedGame, isRemovedByRestartGame, endedHalf, reopenedHalf, benchReordered, planMoved, planBenchReordered, fieldMoved, pairPlanned, pairRemoved, swapEvent, swapUndone, swapped, gamesInOrder, halfEndCancelledEvent, halfEndEvent, halfStartEvent, movedOnto, newGame, nextCreatedOrder, positionChangeEvent, prePlaced, startedFirstHalf, withBenchOrder } from "./game-rules.js";
+import { SWAP, canDeleteGame, gameArchived, FINISHED, isInProgress, hereToggled, dotTurns, firstHalfCopyOf, lineUpMoved, SECOND_HALF, goalAdded, goalRemoved, playedToday, lineupKey, startedSecondHalf, undoneKickOff, isRemovedByUndo, restartedGame, isRemovedByRestartGame, endedHalf, reopenedHalf, benchReordered, planMoved, planBenchReordered, fieldMoved, pairPlanned, pairRemoved, swapEvent, swapUndone, swapped, gamesInOrder, halfEndCancelledEvent, halfEndEvent, halfStartEvent, movedOnto, newGame, nextCreatedOrder, newBye, positionChangeEvent, prePlaced, startedFirstHalf, withBenchOrder } from "./game-rules.js";
 import { buildRecord, gameAtFullTime, withRecordCorrected } from "./record-rules.js";
 import { OPPOSITION_KEY, cleanList, ofOurTeam, withTeam } from "./opposition-rules.js";
 import { CLUBS_KEY, cleanClubs } from "./club-rules.js";
@@ -57,6 +57,18 @@ export function addGame(db, form, team, firstTeamId) {
         games.add(withTeamId(newGame(form, id, nextCreatedOrder(event.target.result), squad, team), teamId));
         answer(id);
       };
+    };
+  });
+}
+
+/** GDA-219: saves a bye (a finished game with no opposition) for one of our Teams. Nothing else is touched; no opposition is remembered. */
+export function addBye(db, form, team) {
+  const id = crypto.randomUUID();
+  return change(db, ["games"], (tx, answer) => {
+    const games = tx.objectStore("games");
+    games.getAll().onsuccess = (event) => {
+      games.add(withTeamId(newBye(form, id, nextCreatedOrder(event.target.result)), team.id));
+      answer(id);
     };
   });
 }

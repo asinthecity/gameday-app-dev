@@ -5,7 +5,7 @@
 // containing < or & just shows as typed.
 
 import { trimmedLine } from "./drag.js";
-import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, canCreateGame, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, goalFixOf } from "./game-rules.js";
+import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, canCreateGame, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, goalFixOf } from "./game-rules.js";
 import { TALLY_COLUMNS, interchangeRows, sortTally, tallyRows } from "./interchange-rules.js";
 import { LIST_COLUMNS, listMeasure, listRows } from "./season-list-rules.js";
 import { AREAS, seasonTotals, potdListRows } from "./season-rules.js";
@@ -221,8 +221,8 @@ function archiveSheet(state, actions) {
     h(
       "div",
       { class: "sheet" },
-      h("h2", {}, `Archive v ${game.opposition}?`),
-      h("p", { class: "archiveNote" }, "It will no longer count in the season figures, Season history or the export. It stays saved on this phone."),
+      h("h2", {}, isBye(game) ? "Archive Bye?" : `Archive v ${game.opposition}?`),
+      isBye(game) ? null : h("p", { class: "archiveNote" }, "It will no longer count in the season figures, Season history or the export. It stays saved on this phone."),
       h("button", { class: "btn pri", id: "confirmArchive", onclick: actions.confirmArchive }, "Archive"),
       h("button", { class: "btn", id: "cancelArchive", onclick: actions.cancelArchive }, "Cancel")
     )
@@ -555,6 +555,7 @@ function homeScreen(state, actions) {
       newGamePill,
       noteSheet(state, null, actions), // a player's profile opened from the Players tab (figures only)
       restoreSheet(state, actions),
+      state.archiveId ? archiveSheet(state, actions) : null, // GDA-219: a bye row's Archive confirm (a game's own is on its details sheet)
     ].filter(Boolean),
   };
 }
@@ -775,6 +776,16 @@ function createGameScreen(state, actions) {
     { class: "btn pri big", id: "make", disabled: !canCreateGame(form), onclick: actions.makeGame },
     "Create game"
   );
+  // GDA-219: with Bye picked only the date and Opposition rows stay; the button reads "Add bye". Everything else is only hidden, so
+  // picking a real team again brings it back as it was.
+  const syncBye = () => {
+    const bye = isByeName(form.opposition);
+    make.textContent = bye ? "Add bye" : "Create game";
+    for (const el of byeHidden) {
+      el.hidden = bye;
+    }
+  };
+  const byeHidden = [];
   // GDA-134: no hint under the form (Ben, 2026-11-14); Create game is simply greyed out until Home or Away is picked.
   // The › arrow does what Create game does, so it is greyed out in the same cases.
   const nextArrow = arrowButton("next", actions.makeGame);
@@ -786,6 +797,7 @@ function createGameScreen(state, actions) {
   const onChange = () => {
     make.disabled = !canCreateGame(form);
     syncNext();
+    syncBye();
   };
   syncNext();
   // The closed "Game settings" row shows the values: "6 min · 3-3-2 · 25 min ›".
@@ -798,21 +810,10 @@ function createGameScreen(state, actions) {
     summaryText.data = `${form.rotationMinutes} min${seconds} \u00b7 ${form.formation} \u00b7 ${form.halfMinutes} min`;
   };
   showSummary();
-  return {
-    nodes: [
-      h("div", { class: "clk bar ctr" }, arrowButton("back", actions.leaveCreateGame), h("h1", {}, "New game"), nextArrow),
-      h(
-        "div",
-        { class: "body" },
-        setCard(
-          detailField(form, "date", "Date", { type: "date" }, onChange),
-          detailField(form, "kickOff", "Kick-off", { type: "time" }, onChange),
-          oppositionField(form, state, onChange),
-          h("div", { class: "f", id: "f-venueTag" }, h("span", {}, "Home or away"), venueTagChoice(form.venueTag, (tag) => { form.venueTag = tag; onChange(); })),
-          fieldRow(form, state, onChange),
-          // GDA-168/220 fix-up: Rotation, Formation, Half length and the two carry-over switches fold into one native
-          // details row that shows its values, so Create game sits on screen at 393 x 660. It opens in place.
-          h(
+  const kickOffRow = detailField(form, "kickOff", "Kick-off", { type: "time" }, onChange);
+  const venueRow = h("div", { class: "f", id: "f-venueTag" }, h("span", {}, "Home or away"), venueTagChoice(form.venueTag, (tag) => { form.venueTag = tag; onChange(); }));
+  const fieldRowEl = fieldRow(form, state, onChange);
+  const settingsEl = h(
             "details",
             { class: "gameSettings", id: "gameSettings", open: !!state.gameSettingsOpen, ontoggle: (event) => { state.gameSettingsOpen = event.target.open; } },
             h("summary", { class: "setrow" }, h("span", {}, "Game settings"), summary),
@@ -831,9 +832,27 @@ function createGameScreen(state, actions) {
             // GDA-22: the half length is the team's, fixed for this game. Shown so it is not a surprise.
             factRow("Half length", `${form.halfMinutes} min`, "halfInfo"),
             carryOverSwitches(form, false, actions)
-          )
+          );
+  const rotNoteEl = form.rotationNote ? h("div", { class: "ro", id: "rotNote" }, form.rotationNote) : null;
+  byeHidden.push(kickOffRow, venueRow, fieldRowEl, settingsEl, ...(rotNoteEl ? [rotNoteEl] : []));
+  syncBye();
+  return {
+    nodes: [
+      h("div", { class: "clk bar ctr" }, arrowButton("back", actions.leaveCreateGame), h("h1", {}, "New game"), nextArrow),
+      h(
+        "div",
+        { class: "body" },
+        setCard(
+          detailField(form, "date", "Date", { type: "date" }, onChange),
+          kickOffRow,
+          oppositionField(form, state, onChange),
+          venueRow,
+          fieldRowEl,
+          // GDA-168/220 fix-up: Rotation, Formation, Half length and the two carry-over switches fold into one native
+          // details row that shows its values, so Create game sits on screen at 393 x 660. It opens in place.
+          settingsEl
         ),
-        form.rotationNote ? h("div", { class: "ro", id: "rotNote" }, form.rotationNote) : null,
+        rotNoteEl,
         make,
         problemLine(state.problem)
       ),
@@ -873,7 +892,7 @@ function pickRow({ form, key, label, empty, required, open }, onChange) {
 function oppositionField(form, state, onChange) {
   return pickRow({
     form, key: "opposition", label: "Opposition", empty: "Choose or type a team", required: true,
-    open: (current, onPick, onClose) => openPicker({ ...oppositionPickerSetup(state), onPick, onClose }),
+    open: (current, onPick, onClose) => openPicker({ ...oppositionPickerSetup(state, true), onPick, onClose }),
   }, onChange);
 }
 
@@ -881,15 +900,20 @@ function oppositionField(form, state, onChange) {
  * The Opposition picker's rows and rules, shared by New game and the Game details page (so the two cannot drift apart again).
  * Each row is the same row as ☰ > Opposition teams (teamRow): logo or initials disc, bold team name, the club's name under it.
  */
-function oppositionPickerSetup(state) {
+function oppositionPickerSetup(state, withBye = false) {
   const teams = ofOurTeam(state.oppositionTeams, state.currentTeamId);
   return {
     title: "Opposition", noun: "team",
-    find: (typed) => matching(teams, typed).map((t) => {
-      const club = state.clubs.find((c) => c.id === clubOf(state.clubs, t));
-      return { name: t.name, disc: rowDisc(t.name, club ? logoOfClub(state.clubLogos, club) : null), sub: club?.name ?? "" };
-    }),
-    isNew: (typed) => isNewName(teams, typed),
+    find: (typed) => [
+      ...matching(teams, typed).map((t) => {
+        const club = state.clubs.find((c) => c.id === clubOf(state.clubs, t));
+        return { name: t.name, disc: rowDisc(t.name, club ? logoOfClub(state.clubLogos, club) : null), sub: club?.name ?? "" };
+      }),
+      // GDA-219 (R-C12): "Bye" is the LAST row, built in (never stored as a team), only on New game, and only while it matches the typed text. No logo disc.
+      ...(withBye && BYE_NAME.toLowerCase().includes(typed.toLowerCase()) ? [{ name: BYE_NAME, noDisc: true }] : []),
+    ],
+    // Typing "Bye" never offers to add a team called Bye (on New game it is the built-in row; on Game details it simply is not a team name).
+    isNew: (typed) => !isByeName(typed) && isNewName(teams, typed),
   };
 }
 
@@ -934,7 +958,7 @@ function openPicker({ title, noun, find, isNew, onPick, onClose, fitToRow = fals
     const text = id === "new" ? `Add "${item.name}" as a new ${noun}` : item.name;
     const shown = h("span", { class: "nm", "data-full": text }, text);
     return h("button", { type: "button", class: "prow pickrow" + (fitToRow && id !== "new" ? " oneline" : ""), "data-pick": id, onclick: () => pick(item.name) },
-      fitToRow ? null : id === "new" ? h("div", { class: "av c0" }, h("span", { class: "in" }, "+")) : item.disc ?? rowDisc(item.name, null), // the field picker has no disc (fields are not teams)
+      fitToRow || item.noDisc ? null : id === "new" ? h("div", { class: "av c0" }, h("span", { class: "in" }, "+")) : item.disc ?? rowDisc(item.name, null), // the field picker has no disc (fields are not teams)
       h("span", { class: "pn" }, shown, item.sub ? h("small", { class: "sub" }, item.sub) : null));
   };
   // A name that fits its row is shown whole; only one that does not fit is cut in the middle.
@@ -2731,7 +2755,8 @@ function historyScreen(state, actions) {
         )
       ),
       noteSheet(state, null, actions), // a row's profile (no game open: figures only)
-    ],
+      state.archiveId ? archiveSheet(state, actions) : null, // GDA-219: a bye row's Archive confirm
+    ].filter(Boolean),
   };
 }
 
@@ -2806,6 +2831,16 @@ function historyResults(state, actions) {
     "ul",
     { class: "hres", id: "historyResults", role: "tabpanel" },
     ...rows.map((r) => {
+      if (r.bye) {
+        // GDA-219: a bye is the date and "Bye" only (no logo, letter or score). A tap opens only the Archive confirm.
+        return h(
+          "li",
+          { "data-id": String(r.id), class: "resRow byeRow", "data-game": r.id, role: "button", tabindex: "0", onclick: () => actions.askArchive(r.id) },
+          h("span", { class: "hd" }, formatShortDate(r.date)),
+          h("span", { class: "rowLogo spacer" }),
+          h("span", { class: "ho" }, BYE_NAME)
+        );
+      }
       const venueTag = state.games.find((g) => g.id === r.id)?.venueTag;
       const side = venueTag === "Home" ? "H" : venueTag === "Away" ? "A" : "";
       return h(

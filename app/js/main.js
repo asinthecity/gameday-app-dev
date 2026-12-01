@@ -8,6 +8,8 @@ import { sortAfterTap } from "./interchange-rules.js";
 import { NO_SWIPE_START, POPUP_OPEN, swipeOf } from "./swipe-rules.js";
 import {
   canCreateGame,
+  isBye,
+  isByeName,
   canDrag,
   canReorderBench,
   canAddGoal,
@@ -53,7 +55,7 @@ import {
   withDetails,
   canUndoKickOff,
 } from "./game-rules.js";
-import { loadSeasonEvents, loadGameEvents, archiveGame, deleteGame, addGame, addGoal, removeGoal, changeGame, endHalf, fullTime, loadGames, moveFieldPlayer, movePlan, movePlayer, planPair, prePlaceGame, reopenHalf, reorderBench, reorderPlanBench, startFirstHalf, startSecondHalf, undoKickOff, restartGame, swapPlayers, toggleHere, undoSwap, unplanPair } from "./game-store.js";
+import { loadSeasonEvents, loadGameEvents, addBye, archiveGame, deleteGame, addGame, addGoal, removeGoal, changeGame, endHalf, fullTime, loadGames, moveFieldPlayer, movePlan, movePlayer, planPair, prePlaceGame, reopenHalf, reorderBench, reorderPlanBench, startFirstHalf, startSecondHalf, undoKickOff, restartGame, swapPlayers, toggleHere, undoSwap, unplanPair } from "./game-store.js";
 import { exportCsv, exportFileName, exportRows, EXPORT_FAILED, NOTHING_TO_EXPORT } from "./export-rules.js";
 import { shareFile } from "./share-file.js";
 import { backupFileName, BACKUP_FAILED, makeBackup, parseBackup, RESTORE_BUSY, RESTORE_FAILED } from "./backup-rules.js";
@@ -490,6 +492,29 @@ async function saveGameThenShowLineUp() {
     state.gameId = gameId;
     // A game already started cannot go back to its line-up (full resume is GDA-33).
     goTo(screenForOpening(state.games.find((game) => game.id === gameId)));
+  } catch (error) {
+    saving = false;
+    showCannotOpen(error);
+  }
+}
+
+/** GDA-219: saves the bye (date only) and returns to Home, where the Results list shows it. */
+async function saveByeThenHome() {
+  saving = true;
+  try {
+    await addBye(db, state.form, currentTeam());
+  } catch (error) {
+    console.warn("Save failed", error);
+    saving = false;
+    state.problem = SAVE_PROBLEM;
+    draw(); // Built from state.form, so nothing typed is lost.
+    return;
+  }
+  try {
+    state.games = await gamesNow();
+    saving = false;
+    state.form = null;
+    goTo("home");
   } catch (error) {
     saving = false;
     showCannotOpen(error);
@@ -1021,7 +1046,8 @@ const actions = {
   }),
   makeGame: tap(() => {
     if (canCreateGame(state.form)) {
-      saveGameThenShowLineUp();
+      // GDA-219: a bye is saved as a finished game for this Team and we go back to Home; nothing else is opened.
+      isByeName(state.form.opposition) ? saveByeThenHome() : saveGameThenShowLineUp();
     }
   }),
   openLineUp: tap((gameId) => openLineUp(gameId)),
@@ -1030,7 +1056,7 @@ const actions = {
   // GDA-100: open a finished game for looking. It starts on 1st Half; ‹ there goes back to Home. Nothing is written.
   viewGame: tap((gameId) => {
     const game = state.games.find((g) => g.id === gameId);
-    if (!game || !game.record || game.archived) {
+    if (!game || !game.record || game.archived || isBye(game)) {
       return;
     }
     state.viewId = gameId;

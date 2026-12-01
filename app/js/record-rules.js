@@ -6,7 +6,7 @@
 // It is stored on the game itself, in the same save that closes the game.
 
 import { OLD_FORMATION, formationOf, positionNameIn } from "./formation-rules.js";
-import { BENCH, FINISHED, SECOND_HALF, SWAP, POSITION_CHANGE, noteOf, potdOf, goalsOf, scoreOf, US, wholeGameBenchNumber } from "./game-rules.js";
+import { BENCH, FINISHED, isBye, SECOND_HALF, SWAP, POSITION_CHANGE, noteOf, potdOf, goalsOf, scoreOf, US, wholeGameBenchNumber } from "./game-rules.js";
 
 export const BENCH_NAME = "Bench";
 export const ABSENT_NAME = "Absent";
@@ -191,5 +191,5 @@ export function hasRecord(game) {
  * the season figures, the Season history page and the export.
  */
 export function countsInSeason(game) {
-  return hasRecord(game) && !game.archived;
+  return hasRecord(game) && !game.archived && !isBye(game); // GDA-219 (R-C12): a bye never counts
 }

@@ -828,6 +828,7 @@ button.tl.them { text-align: right; }
 .lt span { display: block; font-size: var(--fs-small); color: var(--muted); }
 .lt b { display: block; font-size: var(--fs-body); font-weight: var(--bold); line-height: 1.4; }
 .hres .resRow { cursor: pointer; }
+.hres .rowLogo.spacer { flex: none; width: var(--s32); height: var(--s32); } /* GDA-219: the bye row keeps the logo column's space so dates and names line up */
 .hres .ha { margin-left: var(--s6); font-size: var(--fs-small); color: var(--muted); }
 .hres .hr { border: 0; }
 .hres .hr.W { background: var(--res-w); color: var(--card); }

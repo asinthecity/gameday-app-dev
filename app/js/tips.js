@@ -4,6 +4,7 @@
 // it only looks at the screen and draws. Which tip is due is decided by tour-rules.js.
 
 import { isDemoTeam, dueTip, TIPS, TIP_COUNT } from "./tour-rules.js";
+import { openFeedback } from "./feedback.js";
 import { IN_PROGRESS_PHASE, NOT_STARTED, pairsOf, phaseOf } from "./game-rules.js";
 
 const LAYER_ID = "tipLayer";
@@ -78,6 +79,8 @@ function targetsFor(n, state) {
       return one(first("#score"));
     case 11:
       return one(first("#fullTime"));
+    case 12:
+      return one(first("#screen .topMenuBtn")); // GDA-216: rings the ☰ button, like tip 1
     default:
       return null;
   }
@@ -118,7 +121,21 @@ function buildLayer(tip, targets, actions) {
   got.id = "tipGot";
   got.textContent = "Got it";
   got.onclick = () => actions.tipGotIt(tip.n);
-  row.append(count, got);
+  if (tip.feedback) {
+    // GDA-216: Secondary button before "Got it". Opens the form and marks the tip seen.
+    const send = document.createElement("button");
+    send.className = "btn tipSend";
+    send.id = "tipSend";
+    send.textContent = "Send feedback";
+    send.onclick = () => {
+      openFeedback();
+      actions.tipGotIt(tip.n);
+    };
+    row.classList.add("tipRowTwo"); // the count on its own line, the two buttons under it (no crowding on a narrow phone)
+    row.append(count, send, got);
+  } else {
+    row.append(count, got);
+  }
   box.append(text, row);
   layer.append(ring);
   let drag = null;

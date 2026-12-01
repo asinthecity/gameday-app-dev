@@ -111,7 +111,7 @@ export function demoFinishedPlan(kickOffAt, halfMinutes = DEMO_TEAM.halfMinutes)
 
 // ---- The tips ----
 
-/** The eleven tips, exactly as approved in docs/mockups/gda-212/tips.html (tip 3 added by Ben, criterion 12). `animated` tips show the drag animation. */
+/** The twelve tips, exactly as approved in docs/mockups/gda-212/tips.html (tip 3 added by Ben, criterion 12). `animated` tips show the drag animation. */
 export const TIPS = [
   { n: 1, text: "Set up your Squad, formation and game day defaults in Team settings." },
   { n: 2, text: "Create a new game to get started." },
@@ -124,10 +124,11 @@ export const TIPS = [
   { n: 9, text: "Tap Swap when you\u2019re ready; all planned swaps happen together." },
   { n: 10, text: "Tap the score to log a goal. Tap a player for notes and Player of the day." },
   { n: 11, text: "At Full Time, check the summary, then tap End game and save." },
+  { n: 12, text: "This is a passion project. All feedback is appreciated to make the app better.", feedback: true }, // GDA-216: also has a Send feedback button
 ];
 export const TIP_COUNT = TIPS.length;
 
-/** The list of tip numbers marked seen, cleaned: only whole numbers 1 to 11, no repeats. */
+/** The list of tip numbers marked seen, cleaned: only whole numbers 1 to 12, no repeats. */
 export function cleanSeen(value) {
   if (!Array.isArray(value)) {
     return [];
@@ -168,6 +169,7 @@ export function dueTip(ctx) {
     [9, inGame && seen(8) && !seen(9) && ctx.planned && !ctx.swapMade],
     [10, inGame && ctx.swapMade && !seen(10)],
     [11, ctx.screen === "fullTime" && !ctx.viewing && !seen(11)],
+    [12, ctx.screen === "home" && seen(11) && !seen(12)], // GDA-216: the last tip, back on Home
   ];
   const found = rules.find(([, due]) => due);
   return found ? found[0] : null;

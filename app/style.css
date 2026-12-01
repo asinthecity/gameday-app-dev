@@ -851,6 +851,9 @@ button.tl.them { text-align: right; }
 .tipRow { display: flex; align-items: center; justify-content: space-between; }
 .tipCount { font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
 .tipGot { width: auto; flex: none; padding: 0 var(--s20); min-height: var(--tap); }
+.tipSend { width: auto; flex: none; margin-left: auto; margin-right: var(--s12); padding: 0 var(--s20); min-height: var(--tap); } /* GDA-216: Secondary, before Got it */
+.tipRowTwo { flex-wrap: wrap; row-gap: var(--s8); } /* GDA-216: tip 12, count on line 1, buttons on line 2 */
+.tipRowTwo .tipCount { flex-basis: 100%; }
 .tipDrag { position: fixed; box-sizing: border-box; pointer-events: none; opacity: 0; animation: tipDrag var(--tip-loop) ease-in-out infinite; }
 .tipDrag .av { border: var(--s3) solid var(--card); box-shadow: 0 var(--s3) var(--s8) var(--shadow); }
 .tipDrag i { position: absolute; left: 30%; top: 30%; width: var(--s22); height: var(--s22); border-radius: var(--r-round); background: var(--tip-finger); transform: translate(var(--s4), var(--s6)); }

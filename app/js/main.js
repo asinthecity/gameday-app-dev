@@ -77,6 +77,7 @@ import { addTeam, archiveTeam, bringBackTeam, deleteTeam, loadTeams, removeOldSh
 import { rememberFirstTeamId, canSwitchTeams, cleanTeamForm, deleteRefusal, newGameFormFor, teamFormValues, teamValuesToSave } from "./team-rules.js";
 import { applyUpdate, currentUpdateNotice, startUpdates } from "./updates.js";
 import { loadSeen, loadTourOff, restartTour, runFirstOpen, saveSeen, saveTourOff } from "./tour-store.js"; // GDA-212: the App tour
+import { openFeedback } from "./feedback.js"; // GDA-216
 import { metaWithFlag, withSeen } from "./tour-rules.js";
 import { drawTip, drawWelcome } from "./tips.js";
 
@@ -1473,6 +1474,13 @@ const actions = {
     }
     draw();
   }),
+  // ---- Send feedback (GDA-216) ----
+  // Opens the feedback form in a new tab and closes the menu. Nothing is saved or changed.
+  sendFeedback: () => {
+    state.topMenuOpen = false;
+    openFeedback();
+    draw();
+  },
   // ---- App tour (GDA-212) ----
   // Clears the closed tips and makes the Demo team again if it was deleted. Stays where it is: no screen change.
   appTour: tap(async () => {

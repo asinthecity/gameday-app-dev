@@ -71,6 +71,7 @@ const APP_FILES = [
   "./js/storage-rules.js",
   "./js/team-rules.js",
   "./js/team-store.js",
+  "./js/feedback.js",
   "./js/tips.js",
   "./js/tour-rules.js",
   "./js/tour-store.js",

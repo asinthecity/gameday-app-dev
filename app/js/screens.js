@@ -525,6 +525,7 @@ function homeScreen(state, actions) {
         h("div", { class: "mhd" }, "App"),
         h("button", { class: "mi clubsItem", onclick: actions.openClubs }, "Clubs"), // GDA-220: clubs, shared by all our teams
         h("button", { class: "mi appTour", onclick: actions.appTour }, "App tour"), // GDA-212
+        h("button", { class: "mi sendFeedback", onclick: actions.sendFeedback }, "Send feedback"), // GDA-216
         // GDA-189: one CSV of every team's finished games, with a one-line hint on what to do with it.
         h("button", { class: "mi exportData", onclick: actions.exportData }, "Export to spreadsheet"),
         h("div", { class: "exportHint" }, EXPORT_HINT),

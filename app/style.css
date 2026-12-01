@@ -579,6 +579,7 @@ input:focus, input:focus-visible { outline: var(--bw-signal) solid var(--focus);
 .team .tsize, .mi .tsize { color: var(--muted); }
 .mi.teamItem .tsize { font-weight: var(--regular); }
 .exportHint { padding: var(--s4) var(--s14) var(--s8); font-size: var(--fs-small); color: var(--muted); }
+.countNote { padding: 0 var(--s14) var(--s8); font-size: var(--fs-small); color: var(--muted); }
 .ver { padding: var(--s12) var(--s14) var(--s8); border-top: var(--bw) solid var(--line); font-size: var(--fs-small); color: var(--muted); }
 
 /* GDA-108 / GDA-81 / GDA-110: Summary page, hold sheet. Same cards, rows, tiles and switches as elsewhere; tokens only. */

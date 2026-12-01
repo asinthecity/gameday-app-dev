@@ -59,6 +59,7 @@ import { loadSeasonEvents, loadGameEvents, addBye, archiveGame, deleteGame, addG
 import { exportCsv, exportFileName, exportRows, EXPORT_FAILED, NOTHING_TO_EXPORT } from "./export-rules.js";
 import { shareFile } from "./share-file.js";
 import { backupFileName, BACKUP_FAILED, makeBackup, parseBackup, RESTORE_BUSY, RESTORE_FAILED } from "./backup-rules.js";
+import { countOnOpen } from "./count-send.js";
 import { askToKeepDataOnce } from "./persistence.js";
 import { drawClock, drawLineUpActions, drawPairLines, drawScreen, screenHalf, setClubLogoLookup, setLogos, setPhotos, startScoreFlash } from "./screens.js";
 import { shrinkPhoto, loadPhotoBitmap, cropPhoto } from "./photo-image.js";
@@ -1965,6 +1966,7 @@ async function start() {
   // Neither of these may hold up or stop the app.
   startUpdates(onUpdateNews);
   if (db) {
+    countOnOpen(db, self.GAMEDAY_CONFIG, self.GAMEDAY_VERSION); // GDA-222: not waited for; does nothing without a site code
     askToKeepDataOnce(db);
   }
 }

@@ -6,6 +6,7 @@
 
 import { trimmedLine } from "./drag.js";
 import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, canCreateGame, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, goalFixOf } from "./game-rules.js";
+import { COUNT_NOTE, siteCode } from "./count-rules.js";
 import { TALLY_COLUMNS, interchangeRows, sortTally, tallyRows } from "./interchange-rules.js";
 import { LIST_COLUMNS, listMeasure, listRows } from "./season-list-rules.js";
 import { AREAS, seasonTotals, potdListRows } from "./season-rules.js";
@@ -532,7 +533,9 @@ function homeScreen(state, actions) {
         // GDA-153: one file with everything on the phone.
         h("button", { class: "mi backUpData", onclick: actions.backUpData }, "Back up data"),
         h("button", { class: "mi d restoreData", onclick: actions.askRestore }, "Restore data"),
-        h("div", { class: "ver" }, `Version ${self.GAMEDAY_VERSION}`)
+        h("div", { class: "ver" }, `Version ${self.GAMEDAY_VERSION}`),
+        // GDA-222: only when this copy counts (it has a site code), so the line never describes something that is not happening.
+        siteCode(self.GAMEDAY_CONFIG) ? h("div", { class: "countNote" }, COUNT_NOTE) : null
       )
     )
   );

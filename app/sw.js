@@ -39,6 +39,8 @@ const APP_FILES = [
   "./demo/leo.svg",
   "./icons/icon-180.png",
   "./icons/icon-512.png",
+  "./js/count-rules.js",
+  "./js/count-send.js",
   "./js/db.js",
   "./js/drag.js",
   "./js/export-rules.js",

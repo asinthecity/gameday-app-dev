@@ -80,12 +80,13 @@ function niceNumber(n) {
 
 /**
  * The result for the four numbers. With no subs: `{ none: true }`. Otherwise:
- * - `length` seconds, rounded DOWN to 15 s and never under 15 s (the big figure), and `exact` seconds (the sum line);
+ * - `rotations`, how many equal rotations the half is cut into (bench turns ÷ subs, rounded UP);
+ * - `length` seconds, exact ÷ rotations rounded DOWN to 15 s and never under 15 s (the big figure), and `exact` seconds (the sum line);
  * - `sumText`, the sum line;
  * - `swaps`, the swap times in seconds from the start of the half (all subs swap together; none at half time);
- * - `spare`, seconds left over after the last full turn when a whole turn still fits, else 0;
- * - `short`, seconds the last group gets when it only gets a part turn, else 0;
- * - `note`, one line or "" (uneven first, then short, then long).
+ * - `spare`, seconds left over at the end from the rounding, else 0;
+ * - `repeats`, how many players must sit out twice so every rotation is full, else 0;
+ * - `note`, one line or "" (sits out twice first, then short, then long).
  */
 export function calcResult({ half, outfield, subs, turns }) {
   if (subs === 0) {
@@ -93,22 +94,20 @@ export function calcResult({ half, outfield, subs, turns }) {
   }
   const halfSeconds = half * 60;
   const benchTurns = (outfield + subs) * turns; // keeper left out: their half in goal is their turn
-  const exact = (halfSeconds * subs) / benchTurns;
+  const rotations = Math.max(1, Math.ceil(benchTurns / subs - 0.001)); // small tolerance: exact whole numbers stay whole
+  const exact = halfSeconds / rotations;
   const length = Math.max(15, Math.floor(exact / 15) * 15);
-  const groups = benchTurns / subs;
   const swaps = [];
-  for (let k = 1; k <= Math.ceil(groups - 0.001) - 1; k++) {
-    if (k * length >= halfSeconds - 0.5) {
-      break;
-    }
+  for (let k = 1; k <= rotations - 1; k++) {
     swaps.push(k * length);
   }
-  const remaining = halfSeconds - swaps.length * length;
-  const spare = remaining >= length - 0.5 ? remaining - length : 0;
-  const short = remaining < length - 0.5 ? remaining : 0;
+  const spare = halfSeconds - rotations * length; // only ever from rounding
+  const repeats = Math.max(0, Math.round(rotations * subs - benchTurns));
   let note = "";
-  if (short > 0.5) {
-    note = `Doesn't share evenly: the last group only gets ${mmss(short)}.`;
+  if (repeats > 0) {
+    note = repeats === 1
+      ? "1 player sits out twice: pick a different one each half."
+      : `${repeats} players sit out twice: pick different ones each half.`;
   } else if (length < 180) {
     note = "Short turns: fewer turns each would give longer ones.";
   } else if (length > 600) {
@@ -119,10 +118,11 @@ export function calcResult({ half, outfield, subs, turns }) {
     length,
     exact,
     benchTurns,
-    sumText: `${half} min × ${subs} sub${subs > 1 ? "s" : ""} ÷ ${niceNumber(benchTurns)} turns = ${mmss(exact)}`,
+    rotations,
+    repeats,
+    sumText: `${half} min ÷ ${rotations} rotation${rotations > 1 ? "s" : ""} = ${mmss(exact)}`,
     swaps,
     spare: spare > 0.5 ? spare : 0,
-    short: short > 0.5 ? short : 0,
     note,
   };
 }

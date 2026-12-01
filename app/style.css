@@ -429,7 +429,7 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 .menuCover { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 10; background: transparent; }
 .pop { position: absolute; right: var(--s10); top: var(--s60); z-index: 11; background: var(--card); border: 0; border-radius: var(--r-card); min-width: var(--s170); box-shadow: var(--shadow-menu); overflow: hidden; display: none; flex-direction: column; }
 .pop.show, .cardMenu { display: flex; }
-.pop.topMenu { top: var(--s48); right: 0; min-width: var(--s232); }
+.pop.topMenu { top: var(--s48); right: 0; min-width: var(--s232); max-height: calc(100dvh - var(--s48) - var(--s8)); overflow-x: hidden; overflow-y: auto; } /* GDA-216: on a short screen the menu scrolls, so every item stays reachable */
 .mi { display: block; width: 100%; min-height: var(--s48); padding: var(--s12) var(--s14); border: 0; border-bottom: var(--bw) solid var(--line); background: var(--card); font-size: var(--fs-body); text-align: left; color: var(--ink); }
 .mi:last-child { border-bottom: 0; }
 .mi.d { color: var(--danger); }
@@ -441,7 +441,7 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 /* GDA-132: a long team name is cut with "..." so "· 9 a side" always stays. */
 .team b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .team .tsize { flex: none; white-space: pre; }
-.mhd { padding: var(--s12) var(--s14) var(--s4); letter-spacing: var(--tracking-caps); }
+.mhd { padding: var(--s8) var(--s14) var(--s4); letter-spacing: var(--tracking-caps); }
 .tickMark { color: var(--brand-bright); font-weight: var(--bold); }
 .mlock { padding: var(--s4) var(--s14) var(--s8); color: var(--danger); font-weight: var(--bold); font-size: var(--fs-body); }
 .mi:disabled { color: var(--muted); }

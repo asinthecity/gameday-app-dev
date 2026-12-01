@@ -15,7 +15,7 @@ import { EXPORT_HINT } from "./export-rules.js";
 import { canSaveName, initialsFor } from "./squad-rules.js";
 import { isNewName, matching, ofOurTeam, sortedList, tidyName } from "./opposition-rules.js";
 import { clubOf, sortedClubs } from "./club-rules.js";
-import { logoOfClub } from "./club-logo-rules.js";
+import { logoOfClub, logoOfTeam } from "./club-logo-rules.js";
 import { cutMiddle, fieldsFor, fieldsOfClub, groundClubId, isNewField } from "./field-rules.js";
 import { baseScale, dragBy, zoomAbout, MAX_ZOOM } from "./photo-rules.js";
 import { previewCanvas } from "./photo-image.js";
@@ -273,12 +273,14 @@ const logoBadge = (hasLogo) => h("span", { class: "logoBadge", "aria-hidden": "t
 function logoBlock(state, actions) {
   const form = state.teamForm;
   // form.logo: undefined = unchanged, a picture = chosen but not saved yet, null = removed.
-  const shown = form.logo !== undefined ? form.logo : form.mode === "edit" ? currentLogos[state.currentTeamId] : null;
+  const own = form.logo !== undefined ? form.logo : form.mode === "edit" ? currentLogos[state.currentTeamId] : null;
+  // GDA-225: with no logo of its own, the circle shows the club selected in the form (so it follows a club change); the badge stays "+".
+  const shown = logoOfTeam(own, form.values.clubId, state.clubs, state.clubLogos);
   const picker = h("input", { type: "file", accept: "image/*", id: "logoFile", hidden: true, onchange: () => actions.logoPicked(picker.files[0]) });
   return h(
     "div",
     { class: "photoBlock" },
-    h("button", { type: "button", class: "photoBig", id: "logoDisc", "aria-label": "Change logo", onclick: () => picker.click() }, teamLogo(form.values.name, shown, "bigLogo"), logoBadge(!!shown)),
+    h("button", { type: "button", class: "photoBig", id: "logoDisc", "aria-label": "Change logo", onclick: () => picker.click() }, teamLogo(form.values.name, shown, "bigLogo"), logoBadge(!!own)),
     picker
   );
 }
@@ -428,7 +430,7 @@ function teamLine(state, actions) {
   return h(
     "button",
     { class: "team", id: "teamLine", "aria-label": `Team: ${team.name}. Change team`, onclick: actions.openTeamList },
-    teamLogo(team.name, currentLogos[state.currentTeamId], "homeLogo"),
+    teamLogo(team.name, teamLogoOf(state, team), "homeLogo"),
     h("span", { class: "tx" }, h("b", {}, team.name), h("span", { class: "tsize" }, plural(state.players.length, "player"))),
     h("span", { class: "chev", "aria-hidden": "true" }, icon(state.teamListOpen ? "chevUp" : "chevDown"))
   );
@@ -440,7 +442,7 @@ function teamMenuItems(state, actions) {
   const items = state.teams.map((team) => {
     // The tick (violet) goes before the current team; the others get blank space of the same width so names line up.
     const mark = team.id === state.currentTeamId ? h("span", { class: "tickMark tickCol" }, "\u2713") : h("span", { class: "tickCol" });
-    return h("button", { class: "mi teamItem", "data-team": team.id, disabled: locked, onclick: () => actions.switchTeam(team.id) }, mark, teamLogo(team.name, currentLogos[team.id], "rowLogo"), h("span", { class: "tmName" }, team.name, h("span", { class: "tsize" }, ` \u00b7 ${team.playersPerSide} a side`)));
+    return h("button", { class: "mi teamItem", "data-team": team.id, disabled: locked, onclick: () => actions.switchTeam(team.id) }, mark, teamLogo(team.name, teamLogoOf(state, team), "rowLogo"), h("span", { class: "tmName" }, team.name, h("span", { class: "tsize" }, ` \u00b7 ${team.playersPerSide} a side`)));
   });
   return [
     locked ? h("div", { class: "mlock", id: "teamLock" }, LOCKED_MESSAGE) : null,
@@ -450,7 +452,7 @@ function teamMenuItems(state, actions) {
     state.archivedTeams.length ? h("button", { class: "mi archivedTeams", id: "archivedTeams", disabled: locked, onclick: actions.openArchivedTeams }, `Archived teams (${state.archivedTeams.length})`) : null,
     ...(state.archivedListOpen && !locked
       ? state.archivedTeams.map((team) =>
-          h("button", { class: "mi teamItem", "data-archived-team": team.id, onclick: () => actions.bringBackTeam(team.id) }, h("span", { class: "tickCol" }), teamLogo(team.name, currentLogos[team.id], "rowLogo"), h("span", { class: "tmName" }, team.name, h("span", { class: "tsize" }, ` \u00b7 ${team.playersPerSide} a side`)))
+          h("button", { class: "mi teamItem", "data-archived-team": team.id, onclick: () => actions.bringBackTeam(team.id) }, h("span", { class: "tickCol" }), teamLogo(team.name, teamLogoOf(state, team), "rowLogo"), h("span", { class: "tmName" }, team.name, h("span", { class: "tsize" }, ` \u00b7 ${team.playersPerSide} a side`)))
         )
       : []),
   ].filter(Boolean);
@@ -1762,6 +1764,10 @@ let currentLogos = {};
 export function setLogos(logos) {
   currentLogos = logos;
 }
+/** GDA-225 (R-C11): the one lookup for our own team's disc everywhere: own logo, else its club's logo, else null (initials). */
+function teamLogoOf(state, team) {
+  return team ? logoOfTeam(currentLogos[team.id], team.clubId, state.clubs, state.clubLogos) : null;
+}
 // GDA-221: the logo of an opposition team's club, looked up by the team's name (null = show initials). Set by main.js.
 let clubLogoFor = () => null;
 export function setClubLogoLookup(fn) {
@@ -1870,7 +1876,7 @@ function gameHead(state, actions, { label, clock, over = false, chip = null, nex
   }
   const band = h("div", { class: over ? "clk bar hb over" : "clk bar hb" }, back, labelNode, h("div", { class: "ck" }, clockEl), h("div", { class: "cs" }, chip), next);
   const parts = [
-    h("span", { class: "side l" }, teamLogo(usName, currentLogos[team?.id]), h("span", { class: "tn" }, usName)),
+    h("span", { class: "side l" }, teamLogo(usName, teamLogoOf(state, team)), h("span", { class: "tn" }, usName)),
     h("span", { class: "mid" }, h("span", { class: "tg", id: "scoreUs" }, String(score.us)), h("span", { class: "dash", "aria-hidden": "true" }, "\u2013"), h("span", { class: "tg", id: "scoreThem" }, String(score.them))),
     h("span", { class: "side r" }, h("span", { class: "tn" }, game.opposition), teamLogo(game.opposition, clubLogoFor(game.opposition))),
   ];
@@ -2268,7 +2274,7 @@ function summaryBody(state, game, actions, { canChoose, soFar, editGoals = false
       : null;
   return [
     soFar ? h("div", { class: "lbl", id: "fullTimeTitle" }, "Score so far") : null,
-    scorePanel(ourName, currentLogos[team?.id], game.opposition, summary.score),
+    scorePanel(ourName, teamLogoOf(state, team), game.opposition, summary.score),
     summary.goals.length > 0 || editGoals
       ? h("div", { class: "card", id: "timeline" }, ...summary.goals.map((g) => h(canChoose ? "button" : "div", { class: g.side === US ? "tl" : "tl them", ...(canChoose ? { type: "button", "data-goal": g.id, onclick: () => actions.openGoalFix(g.id) } : {}) }, h("span", { class: "t" }, g.when), h("span", { class: "ball" }, icon("ball")), h("span", { class: g.side === US ? "" : "ro" }, g.who))), editGoals ? h("button", { class: "elink", type: "button", id: "editGoals", onclick: actions.openEditGoals }, "Edit goals") : null)
       : null,

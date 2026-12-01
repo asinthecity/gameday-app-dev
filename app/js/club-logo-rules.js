@@ -32,6 +32,11 @@ export function logoOfClub(stored, club) {
   return entry && sameName(entry.name, club.name) ? entry.data : null;
 }
 
+/** GDA-225 (R-C11): what our own team shows: its own logo, else its club's logo, else null (initials). Nothing is copied or saved. */
+export function logoOfTeam(ownLogo, clubId, clubs, stored) {
+  return ownLogo || logoOfClub(stored, clubs.find((c) => c.id === clubId)) || null;
+}
+
 /** The logo for an opposition team name: its club's logo, or null (no such team, no club, club deleted, no logo). */
 export function logoForOpposition(name, oppositionTeams, clubs, stored) {
   const team = oppositionTeams.find((t) => sameName(t.name, name));

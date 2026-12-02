@@ -75,7 +75,7 @@ import { addFieldByHand, removeField, renameField } from "./field-rules.js";
 import { loadLogos, removeLogo, saveLogo } from "./logo-store.js";
 import { loadClubLogos, saveClubLogos } from "./club-logo-store.js";
 import { logoForOpposition, renamedClubLogo, withClubLogo, withoutClubLogo } from "./club-logo-rules.js";
-import { cleanName } from "./squad-rules.js";
+import { cleanName, duplicateNameMessage } from "./squad-rules.js";
 import { addPlayer, loadSquad, removePlayer, renamePlayer } from "./squad-store.js";
 import { addTeam, archiveTeam, bringBackTeam, deleteTeam, loadTeams, removeOldSheetSetting, switchTeam, updateTeam } from "./team-store.js";
 import { rememberFirstTeamId, canSwitchTeams, cleanTeamForm, deleteRefusal, newGameFormFor, teamFormValues, teamValuesToSave } from "./team-rules.js";
@@ -361,6 +361,22 @@ function showCannotOpen(error) {
   console.warn("Could not read the database", error);
   state.screen = "cannotOpen";
   draw();
+}
+
+/** GDA-197: true (and the problem line shown, typed name kept) when the name is already in this squad. */
+async function refuseDuplicate(name, exceptId) {
+  if (saving) return true; // A second tap in the same instant: the first one is already being checked or saved.
+  saving = true; // Held while checking so two quick taps cannot both pass the check.
+  let message;
+  try {
+    message = duplicateNameMessage(await squadNow(), name, exceptId);
+  } finally {
+    saving = false;
+  }
+  if (!message) return false;
+  state.problem = message;
+  drawKeepingTypedName();
+  return true;
 }
 
 /** Redraws the add or edit screen without losing what is typed in the name box. */
@@ -1031,15 +1047,17 @@ const actions = {
     state.editId = id;
     goTo("edit");
   }),
-  saveNew: tap(() => {
+  saveNew: tap(async () => {
     const name = nameTyped();
     if (name) {
+      if (await refuseDuplicate(name, null)) return;
       saveThenShowSquad(() => addPlayer(db, name, state.currentTeamId, state.firstTeamId));
     }
   }),
-  saveRename: tap(() => {
+  saveRename: tap(async () => {
     const name = nameTyped();
     if (name) {
+      if (await refuseDuplicate(name, state.editId)) return;
       saveThenShowSquad(() => renamePlayer(db, state.editId, name));
     }
   }),

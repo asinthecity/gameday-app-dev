@@ -41,3 +41,19 @@ export function compareByName(a, b) {
 export function squadInOrder(allPlayers) {
   return allPlayers.filter((player) => player.active).sort(compareByName);
 }
+
+/** The same name for this check: spaces at either end and capitals are ignored. */
+const sameName = (a, b) => cleanName(a).toLowerCase() === cleanName(b).toLowerCase();
+
+/**
+ * The refusal shown when a first name is already in the squad (GDA-197), or "" if the name is free.
+ * `squad` is the one team's players still in the squad (removed players do not count).
+ * `exceptId` is the player being edited, who never clashes with themselves.
+ */
+export function duplicateNameMessage(squad, name, exceptId = null) {
+  const tidy = cleanName(name);
+  if (!squad.some((player) => player.active !== false && player.id !== exceptId && sameName(player.name, tidy))) {
+    return "";
+  }
+  return `${tidy} is already in the squad. Add a letter to tell them apart, e.g. ${tidy} M.`;
+}

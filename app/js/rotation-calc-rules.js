@@ -24,12 +24,12 @@ function cleanTurns(value) {
 
 /**
  * The first numbers shown for a game: half length is the game's own, subs are the players here less the players per
- * side (GDA-229: never below 1; the - button can still reach 0), turns each is 1.
+ * side (GDA-229: never below 2; the - button can still reach 0), turns each is 1.
  */
 export function calcPrefill({ halfMinutes, playersPerSide, playersHere }) {
   return {
     half: clampTo("half", halfMinutes),
-    subs: clampTo("subs", Math.max(1, playersHere - playersPerSide)),
+    subs: clampTo("subs", Math.max(2, playersHere - playersPerSide)),
     turns: 1,
   };
 }

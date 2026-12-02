@@ -863,7 +863,6 @@ function rotCalcScreen(state, actions) {
                 h("p", { class: "calcLine", id: "calcSum" }, result.sumText),
                 track,
                 result.none ? null : h("p", { class: "calcLine", id: "calcSwaps" }, swapLine(result)),
-                result.note ? h("p", { class: "calcNote", id: "calcNote" }, result.note) : null,
               ])
         ),
         h(
@@ -873,7 +872,9 @@ function rotCalcScreen(state, actions) {
           stepper("subs", "Subs"),
           stepper("half", "Half length (min)"),
           stepper("turns", "Turns each a half"),
-          byLineOffered(calc) ? byLineRow(calc, actions) : null
+          byLineOffered(calc) ? byLineRow(calc, actions) : null,
+          // GDA-230: the note lives here, in a space that keeps its height when empty, so nothing moves. Only the all-together view has one.
+          h("p", { class: "calcNote", id: "calcNote" }, byLine ? "" : result.note)
         )
       ),
     ],

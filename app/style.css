@@ -926,7 +926,7 @@ details.gameSettings[open] #gameSettingsValues > span:first-child { display: non
 .calcTrack { position: relative; height: var(--s22); border-radius: var(--s11); background: var(--btn); margin: var(--s14) 0 var(--s6); }
 .calcTick { position: absolute; top: var(--s3); bottom: var(--s3); width: var(--s4); margin-left: calc(var(--s2) * -1); border-radius: var(--s2); background: var(--brand-bright); }
 .calcSpare { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 0 var(--s11) var(--s11) 0; background: repeating-linear-gradient(45deg, transparent 0 var(--s5), var(--tag-off) var(--s5) var(--s8)); opacity: .35; }
-.calcNote { margin: var(--s6) 0 0; font-size: var(--fs-small); color: var(--danger); }
+.calcNote { grid-column: 1 / -1; margin: 0; height: var(--s20); line-height: var(--s20); font-size: var(--fs-small); color: var(--danger); } /* GDA-230: one fixed line, kept when empty */
 .calcSteppers { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s12); padding: var(--s16); }
 .calcSteppers > * + * { border-top: 0; }
 .calcBy { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--s12); border-top: var(--bw) solid var(--line); padding-top: var(--s12); min-height: var(--s44); } /* GDA-227 */
@@ -941,6 +941,7 @@ details.gameSettings[open] #gameSettingsValues > span:first-child { display: non
 .calcTrack.thin { height: var(--s12); border-radius: var(--s6); margin: var(--s6) 0 var(--s2); }
 .calcTrack.thin .calcTick { top: var(--s2); bottom: var(--s2); width: var(--s3); }
 .calcLineSwaps { margin: 0; font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; }
+.calcCell .lmode { height: calc(var(--s44) + var(--s2) * 2); } /* GDA-230: as tall as the stepper pill (44 + 2 + 2); the calculator only */
 .calcCell { display: flex; flex-direction: column; gap: var(--s4); }
 .calcCell .step { justify-content: space-between; background: var(--page); border-radius: var(--r-pill); padding: var(--s2); }
 .calcCell .step .val { min-width: 0; flex: 1; }

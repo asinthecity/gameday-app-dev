@@ -202,16 +202,17 @@ export function needsPrePlacing(game) {
 }
 
 /**
- * Fills the first half in squad order: goal, then defence, midfield and forwards,
- * each left to right. Whoever is left is on the bench. This runs once per game:
- * after that the line-up belongs to the coach, so it never runs again. With no
- * players there is nothing to place, so the game waits until there are some.
+ * Sets up the first half of a new game (GDA-217): every position empty and the whole
+ * squad on the bench, A to Z. The coach drags players on. This runs once per game:
+ * after that the line-up belongs to the coach, so it never runs again (a game already
+ * filled is never touched). With no players there is nothing to place, so the game
+ * waits until there are some.
  */
 export function prePlaced(game, squad) {
   if (!needsPrePlacing(game) || squad.length === 0) {
     return game;
   }
-  const positions = game.lineups.firstHalf.positions.map((_, place) => squad[place]?.id ?? null);
+  const positions = game.lineups.firstHalf.positions.map(() => null);
   const placed = withFirstHalf(game, { status: PLANNED, positions });
   return withBenchOrder(placed, squad); // The bench starts A to Z.
 }

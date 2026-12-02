@@ -1520,8 +1520,15 @@ function pitchAndBench(view, state, canMove, crowded, live = false, benchZone = 
   }
   // GDA-107: the 2nd Half plan at half time carries the bench ring and tag, so its bench row is drawn the way the live one is.
   const atHalfTime = screenHalf(state.screen) === 2 && planFigures(game, 0) !== null;
-  const benchClass = atHalfTime ? (view.bench.length > 6 ? "row live many" : view.bench.length > 4 ? "row live snug" : "row live") : view.bench.length > 6 ? "row many" : "row"; // GDA-134: 7 or more subs share one row
-  return [pitch, lineUpRow("BENCH", benchClass, view.bench, state, canMove, false, benchZone ? "bench" : null)];
+  // GDA-217: the 1st half's line-up before kick-off, 9 or more on the bench: one row, the discs overlap (leftmost on top). See "fan" in style.css.
+  const fanned = benchZone && view.bench.length >= 9 ? "row many fan" : null;
+  const benchClass = fanned ? fanned : atHalfTime ? (view.bench.length > 6 ? "row live many" : view.bench.length > 4 ? "row live snug" : "row live") : view.bench.length > 6 ? "row many" : "row"; // GDA-134: 7 or more subs share one row
+  const bench = lineUpRow("BENCH", benchClass, view.bench, state, canMove, false, benchZone ? "bench" : null);
+  if (fanned) {
+    bench.style.setProperty("--n", String(view.bench.length));
+    [...bench.querySelectorAll(".slot")].forEach((slot, index, all) => { slot.style.zIndex = String(all.length - index); }); // leftmost on top
+  }
+  return [pitch, bench];
 }
 
 /** The game the game screens show: the finished game being looked at (GDA-100), otherwise the open game. */

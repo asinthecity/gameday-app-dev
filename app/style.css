@@ -681,6 +681,15 @@ button.tl.them { text-align: right; }
 .lu.setup .row.many { flex-wrap: nowrap; justify-content: space-between; }
 .lu.setup .row.many .slot { flex: 1 1 0; max-width: none; min-width: 0; }
 
+/* GDA-217: the 1st half's bench before kick-off with 9 or more players: still one row at today's height. The 44px discs overlap in bench order,
+   the leftmost on top (each disc to its right is tucked under it), so the row never grows and the pitch never moves. Names are hidden while overlapping;
+   each disc's initial sits in the part that shows. At 8 or fewer it is today's row. --n is the number of players, --step the visible width of each. */
+.lu.setup .row.fan { --step: calc((100vw - var(--s32) - var(--s8) - var(--s44)) / (var(--n) - 1)); flex-wrap: nowrap; justify-content: flex-start; }
+.lu.setup .row.fan .slot { flex: 0 0 var(--s44); max-width: none; margin-right: calc(var(--step) - var(--s44)); }
+.lu.setup .row.fan .slot:last-child { margin-right: 0; }
+.lu.setup .row.fan .nm, .lu.setup .row.fan .sch { visibility: hidden; } /* the season chart's dashes would run together into one line; hidden (not removed) so the row keeps its height */
+.lu.setup .row.fan .slot:not(:first-of-type) .av { padding-left: calc(var(--s44) - var(--step)); }
+
 /* GDA-133: the live game. White name plates on the pitch (as the line-up has them, GDA-134), 12px bold; the plate is as tall as the old name line. */
 .lu .pitch .nm.none { background: none; } /* GDA-139: an empty position has no name plate (it keeps its height) */
 /* GDA-164: no plate. Ink text with a slight white glow, same size as the bench names (12px on 5-across and tight rows, as the bench does with 7+ subs). */

@@ -2,7 +2,7 @@
 // fully saved or not changed at all. See game-rules.js for what a game holds.
 
 import { change, read } from "./db.js";
-import { SWAP, canDeleteGame, gameArchived, FINISHED, isInProgress, hereToggled, dotTurns, firstHalfCopyOf, lineUpMoved, SECOND_HALF, goalAdded, goalRemoved, playedToday, lineupKey, startedSecondHalf, undoneKickOff, isRemovedByUndo, restartedGame, isRemovedByRestartGame, endedHalf, reopenedHalf, benchReordered, planMoved, planBenchReordered, fieldMoved, pairPlanned, pairRemoved, swapEvent, swapUndone, swapped, gamesInOrder, halfEndCancelledEvent, halfEndEvent, halfStartEvent, movedOnto, newGame, nextCreatedOrder, newBye, positionChangeEvent, prePlaced, startedFirstHalf, withBenchOrder } from "./game-rules.js";
+import { SWAP, canDeleteGame, gameArchived, FINISHED, isInProgress, hereToggled, dotTurns, firstHalfCopyOf, lineUpMoved, SECOND_HALF, goalAdded, goalRemoved, playedToday, lineupKey, startedSecondHalf, undoneKickOff, isRemovedByUndo, restartedGame, isRemovedByRestartGame, endedHalf, reopenedHalf, benchReordered, planMoved, planBenchReordered, fieldMoved, pairPlanned, pairRemoved, swapEvent, swapUndone, swapped, gamesInOrder, halfEndCancelledEvent, halfEndEvent, halfStartEvent, movedOnto, newGame, latestFinishedGame, nextCreatedOrder, newBye, positionChangeEvent, prePlaced, startedFirstHalf, withBenchOrder } from "./game-rules.js";
 import { buildRecord, gameAtFullTime, withRecordCorrected } from "./record-rules.js";
 import { OPPOSITION_KEY, cleanList, ofOurTeam, withTeam } from "./opposition-rules.js";
 import { CLUBS_KEY, cleanClubs } from "./club-rules.js";
@@ -54,7 +54,7 @@ export function addGame(db, form, team, firstTeamId) {
     tx.objectStore("players").getAll().onsuccess = (players) => {
       games.getAll().onsuccess = (event) => {
         const squad = squadInOrder(ofTeam(players.target.result, teamId, firstTeamId));
-        games.add(withTeamId(newGame(form, id, nextCreatedOrder(event.target.result), squad, team), teamId));
+        games.add(withTeamId(newGame(form, id, nextCreatedOrder(event.target.result), squad, team, latestFinishedGame(ofTeam(event.target.result, teamId, firstTeamId))), teamId));
         answer(id);
       };
     };

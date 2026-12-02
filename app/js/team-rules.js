@@ -151,6 +151,7 @@ export function teamGameDefaults(team) {
     carryBenchTime: team.carryBenchTime !== false,
     showSeasonChart: team.showSeasonChart !== false, // GDA-177: missing counts as ON
     showRotationCounts: team.showRotationCounts !== false,
+    startFromLast: team.startFromLast === true, // GDA-231: missing counts as OFF (fresh start)
   };
 }
 
@@ -165,6 +166,7 @@ export function newGameFormFor(team) {
   form.carryBenchTime = defaults.carryBenchTime;
   form.showSeasonChart = defaults.showSeasonChart; // GDA-177: the new game copies the team's defaults (no row on the form)
   form.showRotationCounts = defaults.showRotationCounts;
+  form.startFromLast = defaults.startFromLast; // GDA-231
   form.rotationMinutes = defaults.rotationMinutes;
   form.rotationExtraSeconds = defaults.rotationExtraSeconds;
   if (form.rotationMinutes > team.halfMinutes) {

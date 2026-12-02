@@ -500,7 +500,14 @@ async function saveGameThenShowLineUp() {
   saving = true;
   let gameId;
   try {
-    gameId = await addGame(db, state.form, currentTeam(), state.firstTeamId);
+    const team = currentTeam();
+    gameId = await addGame(db, state.form, team, state.firstTeamId);
+    // GDA-231: the team remembers the start choice last used (its default for the next game).
+    const startFromLast = state.form.startFromLast === true;
+    if ((team.startFromLast === true) !== startFromLast) {
+      await updateTeam(db, team.id, { startFromLast });
+      state.teams = state.teams.map((t) => (t.id === team.id ? { ...t, startFromLast } : t));
+    }
   } catch (error) {
     console.warn("Save failed", error);
     saving = false;

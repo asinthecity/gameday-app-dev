@@ -932,6 +932,13 @@ function createGameScreen(state, actions) {
             formationBox({ size: form.playersPerSide, shown: form.formation, disabled: false, onValid: (formation) => { form.formation = formation; showSummary(); } }),
             // GDA-22: the half length is the team's, fixed for this game. Shown so it is not a surprise.
             factRow("Half length", `${form.halfMinutes} min`, "halfInfo"),
+            // GDA-231: how the new game starts; same switch row as the carry-overs. Off = fresh start; remembered per team.
+            h(
+              "label",
+              { class: "swrow", id: "tg-startFromLast" },
+              h("span", {}, "Start from last game's line-up"),
+              h("input", { type: "checkbox", switch: "", id: "tgi-startFromLast", checked: form.startFromLast === true, onchange: () => { form.startFromLast = !form.startFromLast; } })
+            ),
             carryOverSwitches(form, false, actions)
           );
   // GDA-159: Rotation length moved out of the fold (it is what the calculator informs); the calculator opens from the row under it.
@@ -1846,7 +1853,7 @@ function carryOverSwitches(values, locked, actions) {
     "div",
     { class: "swlist", id: "carrySwitches" },
     h("div", { class: "swhead" }, "Carry over from 1st half", locked ? h("span", { class: "swlock" }, " \u00b7 LOCKED") : null),
-    setCard(row("carryRotationOrder", "Carry over rotation order", values.carryRotationOrder), row("carryBenchTime", "Carry over bench time", values.carryBenchTime))
+    setCard(row("carryRotationOrder", "Carry over rotation order to 2nd half", values.carryRotationOrder), row("carryBenchTime", "Carry over bench time", values.carryBenchTime))
   );
 }
 function carryValuesOf(game) {

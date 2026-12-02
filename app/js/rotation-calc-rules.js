@@ -3,6 +3,8 @@
 // The only thing saved is the calculator's own three numbers on the game (`rotationCalc`); half length always comes
 // from the game. Pure functions, no screen and no database.
 
+import { lineSizes } from "./formation-rules.js";
+
 /** The steps for "turns each a half". 0.5 means one turn every second half. */
 export const TURNS = [0.5, 1, 2, 3];
 
@@ -93,27 +95,35 @@ export function shapesFor(outfield, lines) {
   return found.map((a) => a.join("-"));
 }
 
-/** GDA-227: the shapes the picker lists now: one line per sub, only when subs is 2 to 4 and the outfield players can be split. */
-export function byLineShapes(calc) {
-  return BY_LINE_COUNTS.includes(calc.subs) ? shapesFor(calc.outfield, calc.subs) : [];
+/** GDA-228: how many lines the game's formation has (3-3-2 is 3). A missing or unreadable formation uses the app's default. */
+export function gameLinesOf(gameFormation) {
+  const sizes = lineSizes(gameFormation);
+  const readable = sizes.length >= 1 && sizes.every((n) => Number.isInteger(n) && n >= 1);
+  return readable ? sizes.length : lineSizes(undefined).length;
 }
 
-/** GDA-227: is the "One sub per line" row offered? */
-export function byLineOffered(calc) {
-  return byLineShapes(calc).length > 0;
+/** GDA-228: the shapes the picker lists: every shape for the outfield players in the game's number of lines. */
+export function byLineShapes(calc, gameFormation) {
+  const lines = gameLinesOf(gameFormation);
+  return BY_LINE_COUNTS.includes(lines) ? shapesFor(calc.outfield, lines) : [];
 }
 
-/** GDA-227: the shape the picker shows: the one picked for this number of lines, else the game's formation, else the most even. */
+/** GDA-228: is the "One sub per line" row offered? Only when subs equals the game's number of lines and shapes exist. */
+export function byLineOffered(calc, gameFormation) {
+  return calc.subs === gameLinesOf(gameFormation) && byLineShapes(calc, gameFormation).length > 0;
+}
+
+/** GDA-228: the shape the picker shows: the one picked for this game's number of lines, else the game's formation, else the most even. */
 export function chosenShape(calc, gameFormation) {
-  const options = byLineShapes(calc);
-  const picked = calc.shapes?.[calc.subs];
+  const options = byLineShapes(calc, gameFormation);
+  const picked = calc.shapes?.[gameLinesOf(gameFormation)];
   if (options.includes(picked)) return picked;
   return options.includes(gameFormation) ? gameFormation : (options[0] ?? null);
 }
 
 /** GDA-227: the by-line view is showing: switch on and the row offered. */
-export function byLineOn(calc) {
-  return calc.by === true && byLineOffered(calc);
+export function byLineOn(calc, gameFormation) {
+  return calc.by === true && byLineOffered(calc, gameFormation);
 }
 
 /**
@@ -135,9 +145,9 @@ export function withBy(calc, on) {
   return { ...calc, by: on === true };
 }
 
-/** GDA-227: a shape picked for the current number of lines (kept for each number of lines). */
-export function withShape(calc, shape) {
-  return { ...calc, shapes: { ...calc.shapes, [calc.subs]: shape } };
+/** GDA-228: a shape picked, kept under the game's number of lines. */
+export function withShape(calc, gameFormation, shape) {
+  return { ...calc, shapes: { ...calc.shapes, [gameLinesOf(gameFormation)]: shape } };
 }
 
 /** One press of − or + (change is -1 or +1) on "half", "outfield", "subs" or "turns". Stops at the limits. */

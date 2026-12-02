@@ -18,6 +18,7 @@ import {
   canCorrectFinished,
   noteOf,
   potdOf,
+  shownFormation,
   withNote,
   withPotd,
   lastGoal,
@@ -1072,7 +1073,7 @@ const actions = {
       : calcPrefill({ halfMinutes: state.form.halfMinutes, playersPerSide: state.form.playersPerSide, playersHere: state.players.length });
     state.calc = calcStart(game ? game.rotationCalc : state.form.rotationCalc, prefill);
     state.calcFrom = from;
-    state.calcFormation = game ? game.formation : state.form.formation; // GDA-227: where the by-line picker starts; never changed here
+    state.calcFormation = game ? shownFormation(game) : state.form.formation; // GDA-228: as Game settings shows it; GDA-227: where the by-line picker starts; never changed here
     goTo("rotCalc");
   }),
   leaveRotCalc: tap(() => {
@@ -1083,7 +1084,7 @@ const actions = {
   stepRotCalc: (key, change) => changeRotCalc(stepCalc(state.calc, key, change)),
   // GDA-227: the "One sub per line" switch and the formation picker; remembered like the numbers.
   setRotCalcBy: (on) => changeRotCalc(withBy(state.calc, on)),
-  setRotCalcShape: (shape) => changeRotCalc(withShape(state.calc, shape)),
+  setRotCalcShape: (shape) => changeRotCalc(withShape(state.calc, state.calcFormation, shape)),
   makeGame: tap(() => {
     if (canCreateGame(state.form)) {
       // GDA-219: a bye is saved as a finished game for this Team and we go back to Home; nothing else is opened.

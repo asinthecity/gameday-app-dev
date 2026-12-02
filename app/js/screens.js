@@ -789,7 +789,7 @@ function byLineRow(calc, gameFormation, actions) {
     h(
       "select",
       { class: "lmode", id: "calcShape", "aria-label": "Formation", disabled: calc.by !== true, onchange: (e) => actions.setRotCalcShape(e.target.value) },
-      ...byLineShapes(calc).map((shape) => h("option", { value: shape, selected: shape === shown }, shape))
+      ...byLineShapes(calc, gameFormation).map((shape) => h("option", { value: shape, selected: shape === shown }, shape))
     )
   );
 }
@@ -813,7 +813,7 @@ function rotCalcScreen(state, actions) {
   };
   const track = result.none ? null : timeline(result, "calcTrack", "calcTrack");
   // GDA-227: with "One sub per line" on, one row per line replaces the big figure.
-  const byLine = byLineOn(calc);
+  const byLine = byLineOn(calc, state.calcFormation);
   const lineRows = byLine
     ? byLineResults(calc, state.calcFormation).map((line, i) =>
         h(
@@ -867,7 +867,7 @@ function rotCalcScreen(state, actions) {
           stepper("subs", "Subs"),
           stepper("half", "Half length (min)"),
           stepper("turns", "Turns each a half"),
-          byLineOffered(calc) ? byLineRow(calc, state.calcFormation, actions) : null
+          byLineOffered(calc, state.calcFormation) ? byLineRow(calc, state.calcFormation, actions) : null
         )
       ),
     ],

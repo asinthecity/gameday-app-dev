@@ -621,7 +621,7 @@ function saveLive(playerId, spot) {
     return saveThenShowLineUp(() => planPair(db, gameId, playerId, spot));
   }
   if (action === "move") {
-    return saveThenShowLineUp(() => moveFieldPlayer(db, gameId, playerId, spot, Date.now()));
+    return saveWithUndo(() => moveFieldPlayer(db, gameId, playerId, spot, Date.now()), "Move");
   }
   if (action === "reorder") {
     return saveThenShowLineUp(() => reorderBench(db, gameId, playerId, spot.playerId));
@@ -631,15 +631,22 @@ function saveLive(playerId, spot) {
 
 /** Swap, then Undo: saved first, shown after. Undo stays for about 5 seconds. */
 const UNDO_MS = 5000;
-async function saveSwap() {
+function saveSwap() {
+  return saveWithUndo(() => swapPlayers(db, state.gameId, Date.now()), "Swap", true);
+}
+
+/** Used by Swap and by a field-to-field move (GDA-198): `save` finishes with { before, eventId }. */
+async function saveWithUndo(save, what, planAllowed = false) {
   saving = true;
   try {
-    const done = await swapPlayers(db, state.gameId, Date.now());
+    const done = await save();
     state.games = await gamesNow();
     await refreshHistory();
-    state.undo = { before: done.before, eventId: done.eventId, until: Date.now() + UNDO_MS };
+    // A field move offers no Undo while a pair is planned (the button shows Swap then). Swap itself always does.
+    const planned = !planAllowed && (done?.before?.plannedPairs ?? []).length > 0;
+    state.undo = done && !planned ? { before: done.before, eventId: done.eventId, until: Date.now() + UNDO_MS } : null;
   } catch (error) {
-    console.warn("Swap did not save", error);
+    console.warn(what + " did not save", error);
     saving = false;
     state.problem = SAVE_PROBLEM;
     draw();

@@ -6,7 +6,7 @@
 
 import { trimmedLine } from "./drag.js";
 import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, canCreateGame, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, goalFixOf } from "./game-rules.js";
-import { LIMITS, atLimit, byLineOffered, byLineOn, byLineResults, byLineShapes, calcResult, chosenShape, lengthText, swapLine, TURNS } from "./rotation-calc-rules.js";
+import { LIMITS, atLimit, byLineOffered, byLineOn, byLineResults, calcResult, calcSums, formationOptions, lengthText, swapLine, TURNS } from "./rotation-calc-rules.js";
 import { COUNT_NOTE, siteCode } from "./count-rules.js";
 import { TALLY_COLUMNS, interchangeRows, sortTally, tallyRows } from "./interchange-rules.js";
 import { LIST_COLUMNS, listMeasure, listRows } from "./season-list-rules.js";
@@ -779,18 +779,12 @@ function calcRow(onOpen) {
   return h("button", { class: "setrow rowbtn", id: "calcRow", type: "button", onclick: onOpen }, h("span", {}, "Rotation calculator"), h("span", { class: "ro" }, "\u203a"));
 }
 
-/** GDA-227: the "One sub per line" row: the phone's own switch and select. The select is greyed while the switch is off. */
-function byLineRow(calc, gameFormation, actions) {
-  const shown = chosenShape(calc, gameFormation);
+/** GDA-227/229: the "One sub per line" row: just the phone's own switch. It always starts off. */
+function byLineRow(calc, actions) {
   return h(
     "div",
     { class: "calcBy", id: "calcBy" },
-    h("label", { class: "calcSwitch" }, h("input", { type: "checkbox", switch: "", id: "calcByLine", checked: calc.by === true, onchange: (e) => actions.setRotCalcBy(e.target.checked) }), "One sub per line"),
-    h(
-      "select",
-      { class: "lmode", id: "calcShape", "aria-label": "Formation", disabled: calc.by !== true, onchange: (e) => actions.setRotCalcShape(e.target.value) },
-      ...byLineShapes(calc, gameFormation).map((shape) => h("option", { value: shape, selected: shape === shown }, shape))
-    )
+    h("label", { class: "calcSwitch" }, h("input", { type: "checkbox", switch: "", id: "calcByLine", checked: calc.by === true, onchange: (e) => actions.setRotCalcBy(e.target.checked) }), "One sub per line")
   );
 }
 
@@ -800,7 +794,7 @@ function byLineRow(calc, gameFormation, actions) {
  */
 function rotCalcScreen(state, actions) {
   const calc = state.calc;
-  const result = calcResult(calc);
+  const result = calcResult(calcSums(calc)); // outfield players come from the chosen formation
   // The timeline: one half as a bar, a mark for each swap, hatched where there is spare time at the end.
   const timeline = (res, cls, id) => {
     const bar = h("div", { class: cls, id });
@@ -813,9 +807,9 @@ function rotCalcScreen(state, actions) {
   };
   const track = result.none ? null : timeline(result, "calcTrack", "calcTrack");
   // GDA-227: with "One sub per line" on, one row per line replaces the big figure.
-  const byLine = byLineOn(calc, state.calcFormation);
+  const byLine = byLineOn(calc);
   const lineRows = byLine
-    ? byLineResults(calc, state.calcFormation).map((line, i) =>
+    ? byLineResults(calc).map((line, i) =>
         h(
           "div",
           { class: "calcLineRow", id: `calcLine${i}` },
@@ -840,6 +834,18 @@ function rotCalcScreen(state, actions) {
         onStep: (change) => actions.stepRotCalc(key, change),
       })
     );
+  // GDA-229: Formation is the phone's own select, in the same cell as the steppers.
+  const formationCell = () =>
+    h(
+      "div",
+      { class: "calcCell" },
+      h("span", { class: "ro" }, "Formation"),
+      h(
+        "select",
+        { class: "lmode", id: "calcFormation", "aria-label": "Formation", onchange: (e) => actions.setRotCalcFormation(e.target.value) },
+        ...formationOptions(state.calcFormation).map((shape) => h("option", { value: shape, selected: shape === calc.formation }, shape))
+      )
+    );
   return {
     nodes: [
       h("div", { class: "clk bar ctr" }, arrowButton("back", actions.leaveRotCalc), h("h1", {}, "Rotation calculator"), h("span", { class: "navGap" })),
@@ -863,11 +869,11 @@ function rotCalcScreen(state, actions) {
         h(
           "div",
           { class: "setcard calcSteppers" },
-          stepper("outfield", "Outfield players"),
+          formationCell(),
           stepper("subs", "Subs"),
           stepper("half", "Half length (min)"),
           stepper("turns", "Turns each a half"),
-          byLineOffered(calc, state.calcFormation) ? byLineRow(calc, state.calcFormation, actions) : null
+          byLineOffered(calc) ? byLineRow(calc, actions) : null
         )
       ),
     ],

@@ -932,7 +932,6 @@ details.gameSettings[open] #gameSettingsValues > span:first-child { display: non
 .calcBy { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--s12); border-top: var(--bw) solid var(--line); padding-top: var(--s12); min-height: var(--s44); } /* GDA-227 */
 .calcSwitch { display: flex; align-items: center; gap: var(--s10); min-height: var(--tap); }
 .calcSwitch input { margin: 0; accent-color: var(--brand-bright); }
-.calcBy select:disabled { opacity: .35; }
 .calcLineRow { padding: var(--s8) 0; border-top: var(--bw) solid var(--line); text-align: left; }
 .calcLineRow:first-child { border-top: 0; padding-top: 0; }
 .calcLineRow:last-child { padding-bottom: 0; }

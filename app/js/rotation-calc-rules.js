@@ -1,6 +1,6 @@
 // GDA-159: the Rotation calculator's rules. A stand-alone what-if tool: it works out how long each sub's turn on the
 // pitch could be, and when the swaps would happen. It never changes the game's rotation length or any other setting.
-// The only thing saved is the calculator's own three numbers on the game (`rotationCalc`); half length always comes
+// The only thing saved is the calculator's own numbers (formation pick, subs, turns) on the game (`rotationCalc`); half length always comes
 // from the game. Pure functions, no screen and no database.
 
 import { lineSizes } from "./formation-rules.js";
@@ -8,8 +8,8 @@ import { lineSizes } from "./formation-rules.js";
 /** The steps for "turns each a half". 0.5 means one turn every second half. */
 export const TURNS = [0.5, 1, 2, 3];
 
-/** [lowest, highest] for each of the four numbers. */
-export const LIMITS = { half: [5, 45], outfield: [1, 10], subs: [0, 8], turns: [0.5, 3] };
+/** [lowest, highest] for each of the three numbers the steppers change. */
+export const LIMITS = { half: [5, 45], subs: [0, 8], turns: [0.5, 3] };
 
 /** Keeps a number inside its limits. Not a whole number or not a number at all gives the lowest. */
 function clampTo(key, value) {
@@ -23,56 +23,38 @@ function cleanTurns(value) {
 }
 
 /**
- * The first numbers shown for a game: half length is the game's own, outfield players are the players per side
- * less the keeper, subs are the players here less the players per side (never below 0), turns each is 1.
+ * The first numbers shown for a game: half length is the game's own, subs are the players here less the players per
+ * side (GDA-229: never below 1; the - button can still reach 0), turns each is 1.
  */
 export function calcPrefill({ halfMinutes, playersPerSide, playersHere }) {
   return {
     half: clampTo("half", halfMinutes),
-    outfield: clampTo("outfield", playersPerSide - 1),
-    subs: clampTo("subs", Math.max(0, playersHere - playersPerSide)),
+    subs: clampTo("subs", Math.max(1, playersHere - playersPerSide)),
     turns: 1,
   };
 }
 
-/** What the calculator shows: the saved numbers if the game has them, else the pre-fill. Half is always the game's own. */
-export function calcStart(saved, prefill) {
-  if (!saved || typeof saved !== "object") {
-    return { ...prefill, by: false, shapes: {} };
-  }
-  const whole = (value, key, fallback) => (Number.isInteger(value) ? clampTo(key, value) : fallback);
-  return {
-    half: prefill.half,
-    outfield: whole(saved.outfield, "outfield", prefill.outfield),
-    subs: whole(saved.subs, "subs", prefill.subs),
-    turns: cleanTurns(saved.turns),
-    by: saved.by === true, // GDA-227: a missing or odd switch is off
-    shapes: cleanShapes(saved.shapes),
-  };
+/** GDA-229: a formation written like "3-3-2" (each line 1 to 5 players). */
+const isShape = (text) => typeof text === "string" && /^[1-5](-[1-5])+$/.test(text);
+
+/** GDA-228: how many lines the game's formation has (3-3-2 is 3). A missing or unreadable formation uses the app's default. */
+export function gameLinesOf(gameFormation) {
+  const sizes = lineSizes(gameFormation);
+  const readable = sizes.length >= 1 && sizes.every((n) => Number.isInteger(n) && n >= 1);
+  return readable ? sizes.length : lineSizes(undefined).length;
 }
 
-/** GDA-227: only the lines counts the calculator offers (2 to 4), each with a shape written like "3-3-2". Anything else is dropped. */
-function cleanShapes(saved) {
-  const clean = {};
-  if (saved && typeof saved === "object") {
-    for (const lines of BY_LINE_COUNTS) {
-      const text = saved[lines];
-      if (typeof text === "string" && /^[1-5](-[1-5])+$/.test(text) && text.split("-").length === lines) {
-        clean[lines] = text;
-      }
-    }
-  }
-  return clean;
+/** GDA-229: the game's formation as text; a missing or unreadable one is the app's default. */
+function gameShape(gameFormation) {
+  const sizes = lineSizes(gameFormation);
+  const readable = sizes.every((n) => Number.isInteger(n) && n >= 1);
+  return readable ? sizes.join("-") : lineSizes(undefined).join("-");
 }
 
-/** The part that is remembered for the game (not the half length). */
-export function calcToSave(calc) {
-  return { outfield: calc.outfield, subs: calc.subs, turns: calc.turns, by: calc.by === true, shapes: cleanShapes(calc.shapes) };
+/** GDA-229: the outfield players a formation has (3-3-2 is 8). This is the number used in every sum. */
+export function outfieldOf(formation) {
+  return lineSizes(formation).reduce((a, b) => a + b, 0);
 }
-
-/** GDA-227: "One sub per line" works with 2, 3 or 4 subs (one for each line), and the line names for each. */
-const BY_LINE_COUNTS = [2, 3, 4];
-const LINE_NAMES = { 2: ["Defence", "Attack"], 3: ["Defence", "Midfield", "Forwards"], 4: ["Defence", "Def mid", "Att mid", "Forwards"] };
 
 /**
  * GDA-227: every shape for `outfield` players in `lines` lines (each 1 to 5), as text like "3-3-2". Most even first; ties go to
@@ -95,43 +77,61 @@ export function shapesFor(outfield, lines) {
   return found.map((a) => a.join("-"));
 }
 
-/** GDA-228: how many lines the game's formation has (3-3-2 is 3). A missing or unreadable formation uses the app's default. */
-export function gameLinesOf(gameFormation) {
-  const sizes = lineSizes(gameFormation);
-  const readable = sizes.length >= 1 && sizes.every((n) => Number.isInteger(n) && n >= 1);
-  return readable ? sizes.length : lineSizes(undefined).length;
+/** GDA-229: what the Formation select lists: every shape with the game's outfield total and number of lines. The game's own is always in. */
+export function formationOptions(gameFormation) {
+  const game = gameShape(gameFormation);
+  const list = shapesFor(outfieldOf(game), gameLinesOf(game));
+  return list.includes(game) ? list : [game, ...list];
 }
 
-/** GDA-228: the shapes the picker lists: every shape for the outfield players in the game's number of lines. */
-export function byLineShapes(calc, gameFormation) {
-  const lines = gameLinesOf(gameFormation);
-  return BY_LINE_COUNTS.includes(lines) ? shapesFor(calc.outfield, lines) : [];
+/**
+ * What the calculator shows: the saved numbers if the game has them, else the pre-fill. Half is always the game's own.
+ * Formation is the saved pick while it is still in the game's list, else the game's. The switch always starts off.
+ * Old saved outfield, by and shapes are ignored.
+ */
+export function calcStart(saved, prefill, gameFormation) {
+  const game = gameShape(gameFormation);
+  const s = saved && typeof saved === "object" ? saved : {};
+  const whole = (value, key, fallback) => (Number.isInteger(value) ? clampTo(key, value) : fallback);
+  return {
+    half: prefill.half,
+    formation: formationOptions(game).includes(s.formation) ? s.formation : game,
+    subs: whole(s.subs, "subs", prefill.subs),
+    turns: saved ? cleanTurns(s.turns) : prefill.turns,
+    by: false,
+  };
 }
 
-/** GDA-228: is the "One sub per line" row offered? Only when subs equals the game's number of lines and shapes exist. */
-export function byLineOffered(calc, gameFormation) {
-  return calc.subs === gameLinesOf(gameFormation) && byLineShapes(calc, gameFormation).length > 0;
+/** The part that is remembered for the game: the formation pick, subs and turns (not the half length, not the switch). */
+export function calcToSave(calc) {
+  return { ...(isShape(calc.formation) ? { formation: calc.formation } : {}), subs: calc.subs, turns: calc.turns };
 }
 
-/** GDA-228: the shape the picker shows: the one picked for this game's number of lines, else the game's formation, else the most even. */
-export function chosenShape(calc, gameFormation) {
-  const options = byLineShapes(calc, gameFormation);
-  const picked = calc.shapes?.[gameLinesOf(gameFormation)];
-  if (options.includes(picked)) return picked;
-  return options.includes(gameFormation) ? gameFormation : (options[0] ?? null);
+/** The four numbers a result is worked out from: outfield comes from the chosen formation. */
+export function calcSums(calc) {
+  return { half: calc.half, outfield: outfieldOf(calc.formation), subs: calc.subs, turns: calc.turns };
+}
+
+/** GDA-227: "One sub per line" works with 2, 3 or 4 subs (one for each line), and the line names for each. */
+const LINE_NAMES = { 2: ["Defence", "Attack"], 3: ["Defence", "Midfield", "Forwards"], 4: ["Defence", "Def mid", "Att mid", "Forwards"] };
+
+/** GDA-229: is the "One sub per line" switch offered? Only when subs equals the number of lines in the chosen formation (2 to 4). */
+export function byLineOffered(calc) {
+  const lines = lineSizes(calc.formation).length;
+  return calc.subs === lines && lines in LINE_NAMES;
 }
 
 /** GDA-227: the by-line view is showing: switch on and the row offered. */
-export function byLineOn(calc, gameFormation) {
-  return calc.by === true && byLineOffered(calc, gameFormation);
+export function byLineOn(calc) {
+  return calc.by === true && byLineOffered(calc);
 }
 
 /**
  * GDA-227: one result per line, back to front, each worked out with the same rule as the all-together view for
  * (line players + 1) sharing one bench seat. `{ name, players, result }`.
  */
-export function byLineResults(calc, gameFormation) {
-  const sizes = chosenShape(calc, gameFormation).split("-").map(Number);
+export function byLineResults(calc) {
+  const sizes = lineSizes(calc.formation);
   const names = LINE_NAMES[sizes.length];
   return sizes.map((players, i) => ({
     name: names[i],
@@ -140,17 +140,17 @@ export function byLineResults(calc, gameFormation) {
   }));
 }
 
-/** GDA-227: the switch turned on or off. */
+/** GDA-227: the switch turned on or off (only while the calculator is open). */
 export function withBy(calc, on) {
   return { ...calc, by: on === true };
 }
 
-/** GDA-228: a shape picked, kept under the game's number of lines. */
-export function withShape(calc, gameFormation, shape) {
-  return { ...calc, shapes: { ...calc.shapes, [gameLinesOf(gameFormation)]: shape } };
+/** GDA-229: a formation picked from the list. */
+export function withCalcFormation(calc, formation) {
+  return { ...calc, formation };
 }
 
-/** One press of − or + (change is -1 or +1) on "half", "outfield", "subs" or "turns". Stops at the limits. */
+/** One press of − or + (change is -1 or +1) on "half", "subs" or "turns". Stops at the limits. */
 export function stepCalc(calc, key, change) {
   if (key === "turns") {
     const at = TURNS.indexOf(calc.turns);

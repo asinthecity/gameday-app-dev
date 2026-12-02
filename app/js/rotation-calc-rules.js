@@ -36,7 +36,7 @@ export function calcPrefill({ halfMinutes, playersPerSide, playersHere }) {
 /** What the calculator shows: the saved numbers if the game has them, else the pre-fill. Half is always the game's own. */
 export function calcStart(saved, prefill) {
   if (!saved || typeof saved !== "object") {
-    return { ...prefill };
+    return { ...prefill, by: false, shapes: {} };
   }
   const whole = (value, key, fallback) => (Number.isInteger(value) ? clampTo(key, value) : fallback);
   return {
@@ -44,12 +44,100 @@ export function calcStart(saved, prefill) {
     outfield: whole(saved.outfield, "outfield", prefill.outfield),
     subs: whole(saved.subs, "subs", prefill.subs),
     turns: cleanTurns(saved.turns),
+    by: saved.by === true, // GDA-227: a missing or odd switch is off
+    shapes: cleanShapes(saved.shapes),
   };
+}
+
+/** GDA-227: only the lines counts the calculator offers (2 to 4), each with a shape written like "3-3-2". Anything else is dropped. */
+function cleanShapes(saved) {
+  const clean = {};
+  if (saved && typeof saved === "object") {
+    for (const lines of BY_LINE_COUNTS) {
+      const text = saved[lines];
+      if (typeof text === "string" && /^[1-5](-[1-5])+$/.test(text) && text.split("-").length === lines) {
+        clean[lines] = text;
+      }
+    }
+  }
+  return clean;
 }
 
 /** The part that is remembered for the game (not the half length). */
 export function calcToSave(calc) {
-  return { outfield: calc.outfield, subs: calc.subs, turns: calc.turns };
+  return { outfield: calc.outfield, subs: calc.subs, turns: calc.turns, by: calc.by === true, shapes: cleanShapes(calc.shapes) };
+}
+
+/** GDA-227: "One sub per line" works with 2, 3 or 4 subs (one for each line), and the line names for each. */
+const BY_LINE_COUNTS = [2, 3, 4];
+const LINE_NAMES = { 2: ["Defence", "Attack"], 3: ["Defence", "Midfield", "Forwards"], 4: ["Defence", "Def mid", "Att mid", "Forwards"] };
+
+/**
+ * GDA-227: every shape for `outfield` players in `lines` lines (each 1 to 5), as text like "3-3-2". Most even first; ties go to
+ * more players at the back, then more in midfield (8 in 3 lines: 3-3-2, 3-2-3, 2-3-3, ...). Empty when nothing fits.
+ */
+export function shapesFor(outfield, lines) {
+  const found = [];
+  const fill = (left, parts) => {
+    if (parts.length === lines - 1) {
+      if (left >= 1 && left <= 5) found.push([...parts, left]);
+      return;
+    }
+    for (let x = 1; x <= 5; x++) {
+      if (left - x >= lines - parts.length - 1) fill(left - x, [...parts, x]);
+    }
+  };
+  fill(outfield, []);
+  const spread = (a) => Math.max(...a) - Math.min(...a);
+  found.sort((a, b) => spread(a) - spread(b) || b[0] - a[0] || b[1] - a[1] || (b[2] ?? 0) - (a[2] ?? 0));
+  return found.map((a) => a.join("-"));
+}
+
+/** GDA-227: the shapes the picker lists now: one line per sub, only when subs is 2 to 4 and the outfield players can be split. */
+export function byLineShapes(calc) {
+  return BY_LINE_COUNTS.includes(calc.subs) ? shapesFor(calc.outfield, calc.subs) : [];
+}
+
+/** GDA-227: is the "One sub per line" row offered? */
+export function byLineOffered(calc) {
+  return byLineShapes(calc).length > 0;
+}
+
+/** GDA-227: the shape the picker shows: the one picked for this number of lines, else the game's formation, else the most even. */
+export function chosenShape(calc, gameFormation) {
+  const options = byLineShapes(calc);
+  const picked = calc.shapes?.[calc.subs];
+  if (options.includes(picked)) return picked;
+  return options.includes(gameFormation) ? gameFormation : (options[0] ?? null);
+}
+
+/** GDA-227: the by-line view is showing: switch on and the row offered. */
+export function byLineOn(calc) {
+  return calc.by === true && byLineOffered(calc);
+}
+
+/**
+ * GDA-227: one result per line, back to front, each worked out with the same rule as the all-together view for
+ * (line players + 1) sharing one bench seat. `{ name, players, result }`.
+ */
+export function byLineResults(calc, gameFormation) {
+  const sizes = chosenShape(calc, gameFormation).split("-").map(Number);
+  const names = LINE_NAMES[sizes.length];
+  return sizes.map((players, i) => ({
+    name: names[i],
+    players,
+    result: calcResult({ half: calc.half, outfield: players, subs: 1, turns: calc.turns }),
+  }));
+}
+
+/** GDA-227: the switch turned on or off. */
+export function withBy(calc, on) {
+  return { ...calc, by: on === true };
+}
+
+/** GDA-227: a shape picked for the current number of lines (kept for each number of lines). */
+export function withShape(calc, shape) {
+  return { ...calc, shapes: { ...calc.shapes, [calc.subs]: shape } };
 }
 
 /** One press of − or + (change is -1 or +1) on "half", "outfield", "subs" or "turns". Stops at the limits. */

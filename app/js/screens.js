@@ -6,7 +6,7 @@
 
 import { trimmedLine } from "./drag.js";
 import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, canCreateGame, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, goalFixOf } from "./game-rules.js";
-import { LIMITS, atLimit, calcResult, lengthText, swapLine, TURNS } from "./rotation-calc-rules.js";
+import { LIMITS, atLimit, byLineOffered, byLineOn, byLineResults, byLineShapes, calcResult, chosenShape, lengthText, swapLine, TURNS } from "./rotation-calc-rules.js";
 import { COUNT_NOTE, siteCode } from "./count-rules.js";
 import { TALLY_COLUMNS, interchangeRows, sortTally, tallyRows } from "./interchange-rules.js";
 import { LIST_COLUMNS, listMeasure, listRows } from "./season-list-rules.js";
@@ -779,6 +779,21 @@ function calcRow(onOpen) {
   return h("button", { class: "setrow rowbtn", id: "calcRow", type: "button", onclick: onOpen }, h("span", {}, "Rotation calculator"), h("span", { class: "ro" }, "\u203a"));
 }
 
+/** GDA-227: the "One sub per line" row: the phone's own switch and select. The select is greyed while the switch is off. */
+function byLineRow(calc, gameFormation, actions) {
+  const shown = chosenShape(calc, gameFormation);
+  return h(
+    "div",
+    { class: "calcBy", id: "calcBy" },
+    h("label", { class: "calcSwitch" }, h("input", { type: "checkbox", switch: "", id: "calcByLine", checked: calc.by === true, onchange: (e) => actions.setRotCalcBy(e.target.checked) }), "One sub per line"),
+    h(
+      "select",
+      { class: "lmode", id: "calcShape", "aria-label": "Formation", disabled: calc.by !== true, onchange: (e) => actions.setRotCalcShape(e.target.value) },
+      ...byLineShapes(calc).map((shape) => h("option", { value: shape, selected: shape === shown }, shape))
+    )
+  );
+}
+
 /**
  * GDA-159: the Rotation calculator. One result panel (all centred; the timeline bar is full width) and four steppers.
  * It writes no setting: there is no "use this" button. state.calc holds the numbers while it is open.
@@ -787,14 +802,29 @@ function rotCalcScreen(state, actions) {
   const calc = state.calc;
   const result = calcResult(calc);
   // The timeline: one half as a bar, a mark for each swap, hatched where there is spare time at the end.
-  const track = h("div", { class: "calcTrack", id: "calcTrack" });
-  if (!result.none) {
+  const timeline = (res, cls, id) => {
+    const bar = h("div", { class: cls, id });
     const at = (seconds) => `${(seconds / (calc.half * 60)) * 100}%`;
-    result.swaps.forEach((seconds) => track.append(h("span", { class: "calcTick", style: `left: ${at(seconds)}` })));
-    if (result.spare) {
-      track.append(h("span", { class: "calcSpare", style: `width: ${at(result.spare)}` }));
+    res.swaps.forEach((seconds) => bar.append(h("span", { class: "calcTick", style: `left: ${at(seconds)}` })));
+    if (res.spare) {
+      bar.append(h("span", { class: "calcSpare", style: `width: ${at(res.spare)}` }));
     }
-  }
+    return bar;
+  };
+  const track = result.none ? null : timeline(result, "calcTrack", "calcTrack");
+  // GDA-227: with "One sub per line" on, one row per line replaces the big figure.
+  const byLine = byLineOn(calc);
+  const lineRows = byLine
+    ? byLineResults(calc, state.calcFormation).map((line, i) =>
+        h(
+          "div",
+          { class: "calcLineRow", id: `calcLine${i}` },
+          h("div", { class: "calcLineHead" }, h("span", { class: "calcLineName" }, line.name, h("span", { class: "ro" }, ` ${line.players} + 1 sub`)), h("span", { class: "calcLineLen" }, lengthText(line.result))),
+          timeline(line.result, "calcTrack thin", null),
+          h("p", { class: "calcLineSwaps" }, swapLine(line.result))
+        )
+      )
+    : [];
   const stepper = (key, label, text) =>
     h(
       "div",
@@ -819,20 +849,25 @@ function rotCalcScreen(state, actions) {
         h(
           "div",
           { class: "setcard calcPanel", id: "calcResult" },
-          h("div", { class: "ro" }, "Rotation length"),
-          h("div", { class: "calcFigure", id: "calcFigure" }, lengthText(result)),
-          h("p", { class: "calcLine", id: "calcSum" }, result.sumText),
-          result.none ? null : track,
-          result.none ? null : h("p", { class: "calcLine", id: "calcSwaps" }, swapLine(result)),
-          result.note ? h("p", { class: "calcNote", id: "calcNote" }, result.note) : null
+          ...(byLine
+            ? lineRows
+            : [
+                h("div", { class: "ro" }, "Rotation length"),
+                h("div", { class: "calcFigure", id: "calcFigure" }, lengthText(result)),
+                h("p", { class: "calcLine", id: "calcSum" }, result.sumText),
+                track,
+                result.none ? null : h("p", { class: "calcLine", id: "calcSwaps" }, swapLine(result)),
+                result.note ? h("p", { class: "calcNote", id: "calcNote" }, result.note) : null,
+              ])
         ),
         h(
           "div",
           { class: "setcard calcSteppers" },
-          stepper("half", "Half length (min)"),
           stepper("outfield", "Outfield players"),
           stepper("subs", "Subs"),
-          stepper("turns", "Turns each a half")
+          stepper("half", "Half length (min)"),
+          stepper("turns", "Turns each a half"),
+          byLineOffered(calc) ? byLineRow(calc, state.calcFormation, actions) : null
         )
       ),
     ],

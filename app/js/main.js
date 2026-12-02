@@ -61,7 +61,7 @@ import { shareFile } from "./share-file.js";
 import { backupFileName, BACKUP_FAILED, makeBackup, parseBackup, RESTORE_BUSY, RESTORE_FAILED } from "./backup-rules.js";
 import { countOnOpen } from "./count-send.js";
 import { placeCount } from "./formation-rules.js";
-import { calcPrefill, calcStart, calcToSave, stepCalc, withRotationCalc } from "./rotation-calc-rules.js";
+import { calcPrefill, calcStart, calcToSave, stepCalc, withBy, withRotationCalc, withShape } from "./rotation-calc-rules.js";
 import { askToKeepDataOnce } from "./persistence.js";
 import { drawClock, drawLineUpActions, drawPairLines, drawScreen, screenHalf, setClubLogoLookup, setLogos, setPhotos, startScoreFlash } from "./screens.js";
 import { shrinkPhoto, loadPhotoBitmap, cropPhoto } from "./photo-image.js";
@@ -753,6 +753,19 @@ function openGame() {
   return state.games.find((game) => game.id === (state.viewId ?? state.gameId));
 }
 
+/** GDA-159/227: shows the calculator's new numbers and remembers them (on the form for New game, else on the game). */
+function changeRotCalc(next) {
+  state.calc = next;
+  if (state.calcFrom === "createGame") {
+    state.form.rotationCalc = calcToSave(next); // kept with the form; saved with the game on Create game, dropped if New game is left
+  } else {
+    const id = state.gameId;
+    state.games = state.games.map((game) => (game.id === id ? withRotationCalc(game, next) : game));
+    changeGame(db, id, (game) => withRotationCalc(game, next)).catch((error) => console.warn("Could not save the calculator numbers", error));
+  }
+  draw();
+}
+
 const actions = {
   goHome: tap(() => goTo("home")),
   openSquad: tap(() => {
@@ -1059,6 +1072,7 @@ const actions = {
       : calcPrefill({ halfMinutes: state.form.halfMinutes, playersPerSide: state.form.playersPerSide, playersHere: state.players.length });
     state.calc = calcStart(game ? game.rotationCalc : state.form.rotationCalc, prefill);
     state.calcFrom = from;
+    state.calcFormation = game ? game.formation : state.form.formation; // GDA-227: where the by-line picker starts; never changed here
     goTo("rotCalc");
   }),
   leaveRotCalc: tap(() => {
@@ -1066,18 +1080,10 @@ const actions = {
     state.calc = null;
     goTo(back); // New game still holds its form and fold state; Game details is as it was
   }),
-  stepRotCalc: (key, change) => {
-    state.calc = stepCalc(state.calc, key, change);
-    const saved = calcToSave(state.calc);
-    if (state.calcFrom === "createGame") {
-      state.form.rotationCalc = saved; // kept with the form; saved with the game on Create game, dropped if New game is left
-    } else {
-      const id = state.gameId;
-      state.games = state.games.map((game) => (game.id === id ? withRotationCalc(game, state.calc) : game));
-      changeGame(db, id, (game) => withRotationCalc(game, state.calc)).catch((error) => console.warn("Could not save the calculator numbers", error));
-    }
-    draw();
-  },
+  stepRotCalc: (key, change) => changeRotCalc(stepCalc(state.calc, key, change)),
+  // GDA-227: the "One sub per line" switch and the formation picker; remembered like the numbers.
+  setRotCalcBy: (on) => changeRotCalc(withBy(state.calc, on)),
+  setRotCalcShape: (shape) => changeRotCalc(withShape(state.calc, shape)),
   makeGame: tap(() => {
     if (canCreateGame(state.form)) {
       // GDA-219: a bye is saved as a finished game for this Team and we go back to Home; nothing else is opened.

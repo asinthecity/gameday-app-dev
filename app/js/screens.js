@@ -182,7 +182,7 @@ export function setPhotos(photos) {
 }
 
 const ABOUT_TEXT = "Game Day makes coaching kids' community sport easier. We want every child to get involved and fall in love with the game. It's a passion project. All feedback is welcome.";
-const PRIVACY_NOTE = "All your Game Day data stays in the app. It doesn't go anywhere else. Your teams, games, names and photos all stay here. Unless you want it to.";
+const PRIVACY_NOTE = "All your Game Day data stays in the app. It doesn't go anywhere else. Your teams, games, names and photos all stay here. Until you choose to back up or export it.";
 
 function updateCard(notice, actions) {
   if (!notice.show) {

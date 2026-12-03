@@ -5,8 +5,8 @@
 // the keeper, then the places run line by line, defence to attack, left to right.
 // So changing the shape never moves anyone: it only regroups the same places.
 
-export const MIN_LINES = 2;
-export const MAX_ACROSS = 5;
+const MIN_LINES = 2;
+const MAX_ACROSS = 5;
 export const OLD_FORMATION = "3-3-2"; // Every game made before GDA-22.
 
 /**

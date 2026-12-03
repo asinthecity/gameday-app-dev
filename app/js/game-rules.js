@@ -9,10 +9,10 @@ import { calcToSave } from "./rotation-calc-rules.js";
 
 // Fixed for now (J1-S5 is on the Later list). Stored on each game, so changing
 // them later leaves old games correct.
-export const FORMATION = "3-3-2";
-export const HALF_MINUTES = 25;
+const FORMATION = "3-3-2";
+const HALF_MINUTES = 25;
 // Line-up places in 3-3-2: 0 goal, 1-3 defence, 4-6 midfield, 7-8 forwards, each left to right.
-export const POSITION_COUNT = 9;
+const POSITION_COUNT = 9;
 
 // A game's `state`. NOT_STARTED covers "Ready for kick-off" too: nothing is saved
 // until START 1ST HALF. GDA-36 adds half time and ends a game with FINISHED.
@@ -20,8 +20,8 @@ export const NOT_STARTED = "not started";
 export const FIRST_HALF = "first half";
 export const SECOND_HALF = "second half";
 export const FINISHED = "finished";
-export const NOT_PLANNED = "not planned";
-export const PLANNED = "planned";
+const NOT_PLANNED = "not planned";
+const PLANNED = "planned";
 
 // Where a player can be, besides a place number.
 export const BENCH = "bench";
@@ -29,9 +29,9 @@ export const ABSENT = "absent";
 
 // Kinds of event in the event log. See positionChangeEvent.
 export const POSITION_CHANGE = "position-change";
-export const HALF_START = "half-start";
-export const HALF_END = "half-end";
-export const HALF_END_CANCELLED = "half-end-cancelled";
+const HALF_START = "half-start";
+const HALF_END = "half-end";
+const HALF_END_CANCELLED = "half-end-cancelled";
 export const SWAP = "swap";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -257,7 +257,7 @@ export function startLineupOf(game) {
  * twice. Anyone on the bench who is not in it (a new player, or a game saved before
  * GDA-61) follows in squad order. So nobody is lost or doubled, whatever was saved.
  */
-export function benchIds(game, squad) {
+function benchIds(game, squad) {
   const positions = activePositions(game);
   const onBench = (id) => squad.some((player) => player.id === id) && !positions.includes(id) && !game.absent.includes(id);
   const ids = [];
@@ -592,6 +592,14 @@ export function anyInProgress(games) {
 }
 
 /**
+ * Whole seconds as m:ss ("0:00", "0:59", "25:00"); minutes keep counting past 60 ("75:00").
+ * The one place the clock text is written: the game clock, bench timers, swap pill and rotation calculator use it.
+ */
+export function formatMinSec(seconds) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/**
  * The clock text, "12:34", worked out from the saved real start time and the real
  * time now (both in milliseconds), never from counting ticks. A phone clock set
  * back cannot make it negative. GDA-147: it keeps counting in plain m:ss past the half
@@ -600,8 +608,7 @@ export function anyInProgress(games) {
 export function clockText(startedAt, now, halfMinutes = HALF_MINUTES) {
   const elapsed = Math.floor((now - startedAt) / 1000);
   const seconds = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
-  const text = (total) => `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-  return text(seconds);
+  return formatMinSec(seconds);
 }
 
 /**
@@ -750,7 +757,7 @@ export function benchSeconds(game, playerId, now) {
 
 /** "2:05". Past the rotation length it just keeps counting, e.g. "7:10". */
 export function benchTimerText(seconds) {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  return formatMinSec(seconds);
 }
 
 /** How full the ring is, 0 to 1: half full at half the rotation, full at the rotation length. */
@@ -765,10 +772,10 @@ export function isBenchLate(seconds, rotationSeconds = ROTATION_MINUTES * 60) {
 
 /** A finished stint within this many seconds of the rotation length counts as a full rotation (GDA-84). */
 /** A keeper spell counts as a full turn within this much of the rotation length (GDA-84, GDA-114). */
-export const FROZEN_RING_TOLERANCE_SECONDS = 60;
+const FROZEN_RING_TOLERANCE_SECONDS = 60;
 
 /** The swap warning starts this many seconds before a bench player is due (fixed in the MVP). */
-export const WARN_SECONDS = 30;
+const WARN_SECONDS = 30;
 
 /**
  * GDA-152: the wait the swap pill counts from. The rule: from the LATER of the half's start and the player's own bench start.
@@ -1029,7 +1036,7 @@ export function endedAtOf(game) {
 }
 
 /** True once End Half has been tapped for the current half and not taken back. */
-export function isHalfEnded(game) {
+function isHalfEnded(game) {
   return typeof endedAtOf(game) === "number";
 }
 
@@ -1058,7 +1065,7 @@ export function screenForOpening(game) {
 // never stored, so a screen can never disagree with the game.
 export const NOT_STARTED_PHASE = "notStarted";
 export const IN_PROGRESS_PHASE = "inProgress";
-export const ENDED_PHASE = "ended";
+const ENDED_PHASE = "ended";
 
 /** Where half 1 or 2 is: "notStarted", "inProgress" or "ended". A finished game has both halves ended. */
 export function phaseOf(game, half) {
@@ -1623,11 +1630,6 @@ export function goalsOf(game) {
 export function scoreOf(game) {
   const goals = goalsOf(game);
   return { us: goals.filter((goal) => goal.side === US).length, them: goals.filter((goal) => goal.side === THEM).length };
-}
-
-/** "2-1" style text for the score. */
-export function scoreText(score) {
-  return `${score.us}-${score.them}`;
 }
 
 /**

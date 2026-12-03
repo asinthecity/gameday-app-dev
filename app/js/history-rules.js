@@ -16,7 +16,7 @@ export function resultLetter(us, them) {
 }
 
 /** The games that count: the same ones seasonTotals counts. */
-export function countedGames(games) {
+function countedGames(games) {
   return games.filter(countsInSeason);
 }
 
@@ -82,8 +82,6 @@ export function gamesPlayed(games, players) {
 function levelOfShare(share) {
   return share <= 0 ? 0 : share * 3 <= 1 + 1e-9 ? 1 : share * 3 <= 2 + 1e-9 ? 2 : 3;
 }
-
-export const HISTORY_COLUMNS = ["name", "played", "goals", "potd"];
 
 /**
  * The player table rows, sorted. `totals` is seasonTotals(...).players. Ties and the first view are A to Z by name; zero is a

@@ -52,7 +52,7 @@ export function colourForNewPlayer(playersEverAdded) {
 }
 
 /** Alphabetical by name, ignoring capitals. Two players of the same name keep the order they were added. */
-export function compareByName(a, b) {
+function compareByName(a, b) {
   return a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || a.id - b.id;
 }
 

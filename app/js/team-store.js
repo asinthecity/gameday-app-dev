@@ -5,7 +5,6 @@ import { change, read } from "./db.js";
 import { firstFormationFor } from "./formation-rules.js";
 import { anyInProgress } from "./game-rules.js";
 import { chooseCurrentTeamId, firstTeamIdOf, ofTeam, splitTeams } from "./team-rules.js";
-import { OLD_SHEET_KEY, teamWithoutSheet } from "./export-rules.js";
 import { OPPOSITION_KEY, cleanList, withoutOwner } from "./opposition-rules.js";
 
 const CURRENT = "currentTeamId";
@@ -159,26 +158,6 @@ export function bringBackTeam(db, id) {
         tx.objectStore("teams").put({ ...team, archived: false });
         tx.objectStore("meta").put({ key: CURRENT, value: id });
       };
-    };
-  });
-}
-
-/**
- * GDA-189: the Google Sheet connection is gone, so its saved address and secret are deleted: the app-wide
- * setting in meta and each team's own `sheet` copy. Runs on every start (a restored older backup may bring
- * one back). Only a record that holds one is written; nothing else is changed.
- */
-export function removeOldSheetSetting(db) {
-  return change(db, ["teams", "meta"], (tx) => {
-    tx.objectStore("meta").delete(OLD_SHEET_KEY);
-    const teams = tx.objectStore("teams");
-    teams.getAll().onsuccess = (found) => {
-      for (const team of found.target.result) {
-        const cleaned = teamWithoutSheet(team);
-        if (cleaned !== team) {
-          teams.put(cleaned);
-        }
-      }
     };
   });
 }

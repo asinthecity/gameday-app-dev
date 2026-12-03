@@ -11,7 +11,7 @@ export const TOUR_FLAG = "tourShown";
 /** The tips already closed with "Got it" (meta store): a list of tip numbers. */
 export const SEEN_KEY = "tourSeen";
 /** The Demo team's name. Tips are tied to this name, so a coach who renames it ends the tips. */
-export const DEMO_NAME = "Demo team";
+const DEMO_NAME = "Demo team";
 
 /** The default team a new install starts with (db.js, firstTeam). */
 const DEFAULT_TEAM_NAME = "My team";

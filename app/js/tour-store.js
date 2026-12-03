@@ -51,7 +51,7 @@ async function demoPicture(file) {
   canvas.width = PHOTO_SIZE;
   canvas.height = PHOTO_SIZE;
   const context = canvas.getContext("2d");
-  context.fillStyle = "#fff"; // a JPEG has no see-through: the pictures sit on white, as the circles are on the pitch card
+  context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--card").trim(); // GDA-240: the --card token (white). A JPEG has no see-through: the pictures sit on white, as the circles are on the pitch card
   context.fillRect(0, 0, PHOTO_SIZE, PHOTO_SIZE);
   context.drawImage(image, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
   return canvas.toDataURL("image/jpeg", PHOTO_QUALITY);
@@ -74,7 +74,7 @@ async function addDemoPictures(db, teamId, squad) {
  * (won 3-2, with goals, minutes and a Player of the day). The Demo team becomes the current team (addTeam does it).
  * If any step fails, the half-made team is deleted and the error is thrown: nothing half-made is left.
  */
-export async function createDemoTeam(db, now = new Date()) {
+async function createDemoTeam(db, now = new Date()) {
   let teamId = null;
   try {
     teamId = await addTeam(db, teamValuesToSave({ name: DEMO_TEAM.name, playersPerSide: DEMO_TEAM.playersPerSide, halfMinutes: DEMO_TEAM.halfMinutes }, null, null));

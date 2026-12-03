@@ -2,9 +2,9 @@
 // Pure sums only (no screen, no saving), so they can be tested on their own.
 
 // A swipe moves at least this far sideways (px) ...
-export const SWIPE_MIN_DISTANCE = 60;
+const SWIPE_MIN_DISTANCE = 60;
 // ... and the sideways distance must be more than this many times the up/down distance.
-export const SWIPE_SIDEWAYS_RATIO = 2;
+const SWIPE_SIDEWAYS_RATIO = 2;
 // Anything that starts on one of these is a drag, tap or hold (drag.js), never a swipe.
 export const NO_SWIPE_START = "[data-player], [data-place], [data-zone], [data-note], input, select, textarea, .step";
 // A pop-up or sheet is open when one of these is on the screen.

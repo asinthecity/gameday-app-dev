@@ -308,10 +308,10 @@ export function drawWelcome(state, actions) {
   const line = el("p");
   line.append("A Demo team is ready to try things on.", document.createElement("br"), "Tips will point the way.");
   demo.append(who, line);
-  const start = el("button", "btn big solid", "Start the tour");
+  const start = el("button", "btn solid", "Start the tour");
   start.id = "welcomeStart";
   start.onclick = () => actions.startTour();
-  const explore = el("button", "btn big", "Explore on my own");
+  const explore = el("button", "btn", "Explore on my own");
   explore.id = "welcomeExplore";
   explore.onclick = () => actions.exploreAlone();
   const buttons = el("div", "wButtons");

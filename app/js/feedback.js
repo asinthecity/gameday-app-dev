@@ -12,5 +12,5 @@ export function feedbackUrl(version) {
 
 /** Opens the form in a new tab; the app stays where it was. */
 export function openFeedback() {
-  window.open(feedbackUrl(self.GAMEDAY_VERSION), "_blank", "noopener");
+  window.open(feedbackUrl(self.GAMEDAY_VERSION), "_blank", "noopener,noreferrer");
 }

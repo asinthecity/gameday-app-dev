@@ -56,17 +56,3 @@ export function exportFileName(now = new Date()) {
   const pad = (n) => String(n).padStart(2, "0");
   return `gameday-export-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.csv`;
 }
-
-// ---- Clean-up of the old Sheet connection (GDA-189) ----
-
-/** The meta key the old app-wide Sheet setting was stored under. Only the start-up clean-up reads it. */
-export const OLD_SHEET_KEY = "sheetSettings";
-
-/** The team without the old Sheet copy (`sheet`). Gives the same team object if there was none, so nothing needs saving. */
-export function teamWithoutSheet(team) {
-  if (!Object.hasOwn(team, "sheet")) {
-    return team;
-  }
-  const { sheet, ...rest } = team;
-  return rest;
-}

@@ -68,6 +68,7 @@
   --tap: 44px;
   --sheet-top-gap: var(--s32); /* GDA-109: gap above the profile and Player of the day sheets */
   --bw: 1px;                   /* the one border width, whole pixels */
+  --main-h: var(--s56);        /* GDA-237: the one height of every Main button (btn pri), on every screen */
   --bw-signal: 2px;            /* selected, error and focus signals (never the only signal: a tick, fill or words go with it) */
 
   /* Player circles (GDA-118): the picture's width. A bench circle's ring box is 8px wider (2px border/halo, 2px ring each side).

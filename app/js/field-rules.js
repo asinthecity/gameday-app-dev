@@ -7,8 +7,8 @@ import { tidyName } from "./opposition-rules.js";
 import { clubOf } from "./club-rules.js";
 
 export const FIELDS_KEY = "fields";
-export const FIELD_TAKEN = "That field is already in this list.";
-export const FIELD_NEEDED = "Type a field name.";
+const FIELD_TAKEN = "That field is already in this list.";
+const FIELD_NEEDED = "Type a field name.";
 
 const lower = (text) => tidyName(text).toLowerCase();
 const sameClub = (a, b) => (a ?? null) === (b ?? null);
@@ -105,7 +105,7 @@ export function clearClubFromFields(fields, clubId) {
 }
 
 /** The last words of a name that must stay visible when it is cut: the last word, plus the one before it when the last is a number. */
-export function tailOf(name) {
+function tailOf(name) {
   const words = tidyName(name).split(" ");
   const keep = words.length > 1 && /\d/.test(words[words.length - 1]) ? 2 : 1;
   return words.slice(-keep).join(" ");

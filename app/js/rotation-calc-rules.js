@@ -4,6 +4,7 @@
 // from the game. Pure functions, no screen and no database.
 
 import { lineSizes } from "./formation-rules.js";
+import { formatMinSec } from "./game-rules.js"; // (game-rules also imports this file; both only call each other inside functions, so the loop is safe)
 
 /** The steps for "turns each a half". 0.5 means one turn every second half. */
 export const TURNS = [0.5, 1, 2, 3];
@@ -38,7 +39,7 @@ export function calcPrefill({ halfMinutes, playersPerSide, playersHere }) {
 const isShape = (text) => typeof text === "string" && /^[1-5](-[1-5])+$/.test(text);
 
 /** GDA-228: how many lines the game's formation has (3-3-2 is 3). A missing or unreadable formation uses the app's default. */
-export function gameLinesOf(gameFormation) {
+function gameLinesOf(gameFormation) {
   const sizes = lineSizes(gameFormation);
   const readable = sizes.length >= 1 && sizes.every((n) => Number.isInteger(n) && n >= 1);
   return readable ? sizes.length : lineSizes(undefined).length;
@@ -166,9 +167,8 @@ export function atLimit(calc, key, change) {
 }
 
 /** Seconds as m:ss, rounded to the nearest second. */
-export function mmss(seconds) {
-  const total = Math.round(seconds);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+function mmss(seconds) {
+  return formatMinSec(Math.round(seconds));
 }
 
 /** 10 stays "10", 7.5 stays "7.5". */

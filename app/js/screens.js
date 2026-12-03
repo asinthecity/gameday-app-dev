@@ -5,7 +5,7 @@
 // containing < or & just shows as typed.
 
 import { trimmedLine } from "./drag.js";
-import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, canCreateGame, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, goalFixOf } from "./game-rules.js";
+import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, formatMinSec, canCreateGame, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, goalFixOf } from "./game-rules.js";
 import { LIMITS, atLimit, byLineOffered, byLineOn, byLineResults, calcResult, calcSums, formationOptions, lengthText, swapLine, TURNS } from "./rotation-calc-rules.js";
 import { COUNT_NOTE, siteCode } from "./count-rules.js";
 import { TALLY_COLUMNS, interchangeRows, sortTally, tallyRows } from "./interchange-rules.js";
@@ -86,12 +86,6 @@ function h(tag, props = {}, ...children) {
 function header(title, onBack, right = null, extra = null, crest = null) {
   const back = onBack ? h("button", { class: "back", "aria-label": "Back", onclick: onBack }, icon("back")) : null;
   return h("div", { class: "hdr" }, back, crest, h("h1", {}, title), right, extra);
-}
-
-/** The title sits in the middle of the band (Interchange history, GDA-135). */
-function centredHeader(bar) {
-  bar.classList.add("mid");
-  return bar;
 }
 
 function problemLine(text) {
@@ -276,7 +270,7 @@ function restoreSheet(state, actions) {
 /** GDA-224: the small round white badge on the logo circle that shows it can be tapped: "+" with no logo, a pencil with one. Decorative. */
 const logoBadge = (hasLogo) => h("span", { class: "logoBadge", "aria-hidden": "true" }, icon(hasLogo ? "pencil" : "plus"));
 
-/** The logo row of the team form (GDA-126, GDA-224): the picture or initials disc; tapping it opens the phone's file picker. Kept only on Save. */
+/** The logo row of the team form (GDA-126, GDA-224): the picture or initials disc; with no logo, tapping it opens the phone's file picker; with one, the choice pop-up (GDA-239). Kept only on Save. */
 function logoBlock(state, actions) {
   const form = state.teamForm;
   // form.logo: undefined = unchanged, a picture = chosen but not saved yet, null = removed.
@@ -287,7 +281,7 @@ function logoBlock(state, actions) {
   return h(
     "div",
     { class: "photoBlock" },
-    h("button", { type: "button", class: "photoBig", id: "logoDisc", "aria-label": "Change logo", onclick: () => picker.click() }, teamLogo(form.values.name, shown, "bigLogo"), logoBadge(!!own)),
+    h("button", { type: "button", class: "photoBig", id: "logoDisc", "aria-label": "Change logo", onclick: () => (own ? actions.openPictureAsk("logo") : picker.click()) }, teamLogo(form.values.name, shown, "bigLogo"), logoBadge(!!own)),
     picker
   );
 }
@@ -377,11 +371,12 @@ function teamFormScreen(state, actions) {
         ),
         adding ? null : h("p", { class: "hint" }, "Size, half length and default game settings apply to new games only. Existing games keep theirs."),
         problemLine(state.problem),
-        h("button", { class: "btn pri big", id: "saveTeam", onclick: actions.saveTeam }, "Save"),
+        h("button", { class: "btn pri", id: "saveTeam", onclick: actions.saveTeam }, "Save"),
         deleteArea ? h("div", { class: "gapbig" }, deleteArea) : null
       ),
       state.deleteTeamOpen ? deleteTeamSheet(state, actions, refusal) : null,
       state.archiveTeamOpen ? archiveTeamSheet(state, actions, refusal) : null,
+      state.pictureAsk?.kind === "logo" ? pictureSheet(state.pictureAsk, "logo", "The team shows no logo of its own once you tap Save.", actions) : null, // GDA-239
     ].filter(Boolean),
   };
 }
@@ -508,7 +503,7 @@ function homeScreen(state, actions) {
     ? []
     : [
         h("div", { class: "msg" }, "Add your players"),
-        h("button", { class: "btn pri big", onclick: actions.addFromHome }, "+ Add players"),
+        h("button", { class: "btn pri", onclick: actions.addFromHome }, "+ Add players"),
       ];
   // The ☰ menu at the top holds Squad and Sheet settings (GDA-69).
   const topMenu = h(
@@ -623,7 +618,7 @@ function addScreen(state, actions) {
   };
 }
 
-/** The current photo (or initials) with Add / Replace / Remove photo (GDA-52). */
+/** The current photo (or initials) as one round button (GDA-52, GDA-239): no photo opens the phone's file picker; a photo opens the choice pop-up. */
 function photoBlock(player, actions) {
   const has = Boolean(currentPhotos[player.id]);
   // A plain file picker: on an iPhone it offers Take photo and Photo library.
@@ -631,11 +626,42 @@ function photoBlock(player, actions) {
   return h(
     "div",
     { class: "photoBlock" },
-    h("div", { class: "photoBig" }, avatar(player)),
-    h("button", { class: "btn", id: "photoBtn", onclick: () => picker.click() }, has ? "Replace photo" : "Add photo"),
-    has ? h("button", { class: "btn redtext", id: "photoRemove", onclick: actions.removePhoto }, "Remove photo") : null,
-    picker,
-    h("p", { class: "photoNote" }, "Stays on this phone only.")
+    h("button", { type: "button", class: "photoBig", id: "photoDisc", "aria-label": has ? "Change photo" : "Add photo", onclick: () => (has ? actions.openPictureAsk("photo") : picker.click()) }, avatar(player), logoBadge(has)),
+    picker
+  );
+}
+
+/**
+ * GDA-239: the same two pop-ups for a player photo and a team logo (the existing pop-up panel and destructive confirmation).
+ * Step "choose": Choose a new ..., Remove ... (red text), Cancel. Step "confirm": Remove ...? with the red Remove and Cancel.
+ */
+function pictureSheet(ask, noun, consequence, actions) {
+  const word = noun === "photo" ? "photo" : "logo";
+  if (ask.step === "confirm") {
+    return h(
+      "div",
+      { class: "scrim", id: "pictureConfirm" },
+      h(
+        "div",
+        { class: "sheet" },
+        h("h2", {}, `Remove ${word}?`),
+        h("p", {}, consequence),
+        h("button", { class: "btn del", id: "pictureRemoveConfirm", onclick: actions.pictureConfirmRemove }, "Remove"),
+        h("button", { class: "btn", id: "pictureCancel", onclick: actions.pictureCancel }, "Cancel")
+      )
+    );
+  }
+  return h(
+    "div",
+    { class: "scrim", id: "pictureChoice" },
+    h(
+      "div",
+      { class: "sheet" },
+      h("h2", {}, `Change ${word}`),
+      h("button", { class: "btn", id: "pictureChoose", onclick: actions.pictureChoose }, `Choose a new ${word}`),
+      h("button", { class: "btn redtext", id: "pictureRemove", onclick: actions.pictureAskRemove }, `Remove ${word}`),
+      h("button", { class: "btn", id: "pictureCancel", onclick: actions.pictureCancel }, "Cancel")
+    )
   );
 }
 
@@ -666,6 +692,7 @@ function editScreen(state, actions) {
         h("button", { class: "btn redtext gapbig", onclick: actions.askRemove }, "Remove from squad")
       ),
       warning,
+      state.pictureAsk?.kind === "photo" ? pictureSheet(state.pictureAsk, "photo", `${player.name} will show initials again.`, actions) : null, // GDA-239
     ].filter(Boolean),
   };
 }
@@ -895,7 +922,7 @@ function createGameScreen(state, actions) {
   const form = state.form;
   const make = h(
     "button",
-    { class: "btn pri big", id: "make", disabled: !canCreateGame(form), onclick: actions.makeGame },
+    { class: "btn pri", id: "make", disabled: !canCreateGame(form), onclick: actions.makeGame },
     "Create game"
   );
   // GDA-219: with Bye picked only the date and Opposition rows stay; the button reads "Add bye". Everything else is only hidden, so
@@ -1240,7 +1267,7 @@ function clubScreen(state, actions) {
         adding ? null : fields.length ? h("div", { id: "fieldNames" }, setCard(...fields.map((f) => fieldListRow(f, actions)))) : h("p", { id: "noFields", class: "ro" }, "No fields in this club yet."),
         adding ? null : h("button", { class: "btn", id: "addField", onclick: actions.openAddField }, "Add a field"),
         problemLine(state.problem),
-        h("button", { class: "btn pri big", id: "saveClub", onclick: actions.saveClub }, "Save"),
+        h("button", { class: "btn pri", id: "saveClub", onclick: actions.saveClub }, "Save"),
         adding ? null : h("div", { class: "gapbig" }, h("button", { class: "btn redtext", id: "deleteClub", onclick: actions.askDeleteClub }, "Delete club"))
       ),
       state.clubSheet ? clubSheet(state.clubSheet, state, actions) : null,
@@ -1706,7 +1733,7 @@ function interchangeRow(actions) {
  * only the grid scrolls. The optional gridHead, gridTail, middle and footer let Who scored add its sections. `selected` is a Set of player ids. multi = ticks (here / absent); single =
  * one tap picks and finishes. Taps call onToggle(id); the caller keeps the draft.
  */
-export function playerPicker({ title, subtitle, players, selected, multi, doneLabel, onToggle, onDone, onCancel, id = "pickerSheet", columns = 3, gridHead = null, gridTail = null, middle = null, footer = null, headAction = null, chosen = null }) {
+function playerPicker({ title, subtitle, players, selected, multi, doneLabel, onToggle, onDone, onCancel, id = "pickerSheet", columns = 3, gridHead = null, gridTail = null, middle = null, footer = null, headAction = null, chosen = null }) {
   const tile = (player) => {
     const on = selected.has(player.id);
     return h(
@@ -2335,7 +2362,6 @@ function drawSwapPill(game, squad, now, timeUp) {
   if (!pill || pill.classList.contains("undo")) {
     return;
   }
-  const mmss = (total) => `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
   const message = swapMessage(game, squad, now); // GDA-150: still counts when the half is over time (the clock and the solid Stop chip say time is up)
   // [text, size] pairs: sm = 12px words on top, lg = 20px time below. Always that way round, so the time is
   // always the biggest thing and never swaps places (Ben, 2026-11-14).
@@ -2347,13 +2373,13 @@ function drawSwapPill(game, squad, now, timeUp) {
     lines = [["TIME", "lg"]];
     look = "timeup";
   } else if (message.phase === "next" || message.phase === "warn") {
-    lines = [["SWAP", "sm"], [mmss(message.countdown), "md"]]; // GDA-164: round 64px button, short words
+    lines = [["SWAP", "sm"], [formatMinSec(message.countdown), "md"]]; // GDA-164: round 64px button, short words
     look = message.phase;
     ring = 1 - message.countdown / rotationSecondsOf(game);
     fade = ring;
   } else {
     // GDA-160: the same two words from due onwards; "+1:10" shows how long overdue. The look stays full pink with white words.
-    lines = [["DUE", "sm"], [message.late > 0 ? `+${mmss(message.late)}` : "0:00", "md"]];
+    lines = [["DUE", "sm"], [message.late > 0 ? `+${formatMinSec(message.late)}` : "0:00", "md"]];
     look = message.late > 0 ? "late" : "swap";
     ring = 1;
   }
@@ -2543,7 +2569,7 @@ function fullTimeScreen(state, actions) {
         ...summaryBody(state, game, actions, { canChoose: open ? canEditNotes(game) : corrects, soFar: false, editGoals: corrects }),
         problemLine(state.problem),
         // GDA-210: the cog (bottom-left) is only on a saved game, where its sheet holds Archive game alone.
-        h("div", { class: "endrow" }, canArchiveGame(game) ? settingsButton(actions) : null, open ? h("button", { class: "btn pri big", id: "fullTime", onclick: actions.askFullTime }, "End game and save") : h("button", { class: "btn", id: "closeGameBottom", onclick: actions.closeGame }, "Close game"))
+        h("div", { class: "endrow" }, canArchiveGame(game) ? settingsButton(actions) : null, open ? h("button", { class: "btn pri", id: "fullTime", onclick: actions.askFullTime }, "End game and save") : h("button", { class: "btn", id: "closeGameBottom", onclick: actions.closeGame }, "Close game"))
       ),
       gameDetailsSheet(state, game, actions),
       state.fullTimeAsk ? fullTimeSheet(actions) : null,
@@ -2608,7 +2634,7 @@ function interchangeScreen(state, actions) {
   const [table, list] = tallyAndSwaps(state, game, actions);
   return {
     nodes: [
-      centredHeader(header("Interchange history", actions.closeInterchange)),
+      header("Interchange history", actions.closeInterchange),
       h("div", { class: "body" }, h("div", { class: "card" }, h("div", { class: "hd" }, "Bench time"), table), h("div", { class: "card" }, h("div", { class: "hd" }, "Swaps"), list)),
     ],
   };
@@ -2815,7 +2841,7 @@ function noteSheet(state, game, actions) {
     return null;
   }
   const inGame = Boolean(game) && canCorrect(game); // GDA-187: opened from Season history there is no game, so figures only
-  const done = h("button", { class: "btn pri big", id: "noteDone", onclick: actions.closeNote }, "Done");
+  const done = h("button", { class: "btn pri", id: "noteDone", onclick: actions.closeNote }, "Done");
   // GDA-109: three more ways to close, all saving exactly as Done does: this X, a tap on the grey background, a swipe down (main.js).
   const head = h("div", { class: "phd" }, avatar(player), h("h2", {}, player.name), h("button", { class: "pkx", id: "noteClose", "aria-label": "Close", onclick: actions.closeNote }, "\u00d7"));
   const onScrim = (event) => {

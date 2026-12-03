@@ -77,7 +77,7 @@ import { loadClubLogos, saveClubLogos } from "./club-logo-store.js";
 import { logoForOpposition, renamedClubLogo, withClubLogo, withoutClubLogo } from "./club-logo-rules.js";
 import { NUMBER_PROBLEM, cleanName, duplicateNameMessage, parseShirtNumber } from "./squad-rules.js";
 import { addPlayer, loadSquad, removePlayer, renamePlayer } from "./squad-store.js";
-import { addTeam, archiveTeam, bringBackTeam, deleteTeam, loadTeams, removeOldSheetSetting, switchTeam, updateTeam } from "./team-store.js";
+import { addTeam, archiveTeam, bringBackTeam, deleteTeam, loadTeams, switchTeam, updateTeam } from "./team-store.js";
 import { rememberFirstTeamId, canSwitchTeams, cleanTeamForm, deleteRefusal, newGameFormFor, teamFormValues, teamValuesToSave } from "./team-rules.js";
 import { applyUpdate, currentUpdateNotice, startUpdates } from "./updates.js";
 import { loadSeen, loadTourOff, restartTour, runFirstOpen, saveSeen, saveTourOff } from "./tour-store.js"; // GDA-212: the App tour
@@ -113,6 +113,7 @@ const state = {
   logos: {}, // teamId -> small logo, kept on this phone only (GDA-126).
   addCameFrom: "home",
   showRemoveWarning: false,
+  pictureAsk: null, // GDA-239: the open photo or logo pop-up: { kind: "photo" | "logo", step: "choose" | "confirm" }, or null
   hereDraft: null, // GDA-43: the Who is here picker's unsaved draft (a Set of player ids), or null when closed.
   restartMenu: false, // GDA-214: the long-press sheet (Restart half / Restart game) is open.
   restartAsk: null, // GDA-214: "half" or "game" while that restart's confirm shows.
@@ -293,6 +294,7 @@ function goTo(screen) {
   }
   state.problem = "";
   state.showRemoveWarning = false;
+  state.pictureAsk = null;
   state.rotationOpen = false;
   state.restartMenu = false;
   state.restartAsk = null;
@@ -1102,7 +1104,39 @@ const actions = {
   photoPicked: (file) => changePhoto(file),
   saveCrop: tap(() => saveCrop()), // GDA-119
   cancelCrop: tap(() => closeCrop()),
-  removePhoto: tap(() => changePhoto("remove")),
+  // GDA-239: one tap on the picture opens the choice (a photo or logo is already there); Remove asks once more.
+  openPictureAsk: tap((kind) => {
+    document.activeElement?.blur();
+    state.pictureAsk = { kind, step: "choose" };
+    drawPictureAsk();
+  }),
+  // Choose a new picture: the pop-up goes (without a redraw, so the file input stays on the page) and the phone's own picker opens.
+  pictureChoose: tap(() => {
+    const kind = state.pictureAsk?.kind;
+    state.pictureAsk = null;
+    document.getElementById("pictureChoice")?.remove();
+    document.getElementById(kind === "logo" ? "logoFile" : "photoFile")?.click();
+  }),
+  pictureAskRemove: tap(() => {
+    state.pictureAsk = { ...state.pictureAsk, step: "confirm" };
+    ignoreTapsUntil = Date.now() + TAP_PAUSE_MS; // A double tap on Remove must not land on the red confirm button.
+    drawPictureAsk();
+  }),
+  pictureCancel: tap(() => {
+    const kind = state.pictureAsk?.kind;
+    state.pictureAsk = null;
+    drawPictureAsk(kind);
+  }),
+  pictureConfirmRemove: tap(() => {
+    const kind = state.pictureAsk?.kind;
+    state.pictureAsk = null;
+    if (kind === "logo") {
+      state.teamForm.logo = null; // removed when Save is tapped, like any logo change
+      drawKeepingTypedTeamName();
+    } else {
+      changePhoto("remove");
+    }
+  }),
   confirmRemove: tap(() => saveThenShowSquad(() => removePlayer(db, state.editId))),
   openCreateGame: tap(() => {
     // GDA-22: the game takes the team's half length. GDA-167: and starts from the team's default settings
@@ -1922,6 +1956,15 @@ function openAdd(cameFrom) {
   document.getElementById("nm").focus();
 }
 
+/** Redraws the screen the photo or logo pop-up belongs to, keeping what was typed. */
+function drawPictureAsk(kind = state.pictureAsk?.kind) {
+  if (kind === "logo") {
+    drawKeepingTypedTeamName();
+  } else {
+    drawKeepingTypedName();
+  }
+}
+
 function showWarning(show) {
   state.showRemoveWarning = show;
   drawKeepingTypedName();
@@ -2030,12 +2073,6 @@ async function start() {
   document.documentElement.dataset.version = self.GAMEDAY_VERSION;
   try {
     db = await openDatabase(self.GAMEDAY_CONFIG.storageName);
-    // GDA-189: delete any Sheet address and secret left from before. A failure must not stop the app.
-    try {
-      await removeOldSheetSetting(db);
-    } catch (error) {
-      console.warn("Could not remove the old Sheet setting", error);
-    }
     // GDA-212: on a brand-new install, make the Demo team; any other phone just gets the flag. Never stops the app.
     const firstOpen = await runFirstOpen(db);
     await loadEverything();

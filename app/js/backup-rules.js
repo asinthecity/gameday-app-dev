@@ -4,7 +4,7 @@
 
 import { isStoredLogo, isStoredPhoto } from "./photo-rules.js";
 
-export const BACKUP_TYPE = "gameday-backup";
+const BACKUP_TYPE = "gameday-backup";
 export const NOT_A_BACKUP = "This is not a Game Day backup.";
 export const WRONG_VERSION = "Made by a different version of the app. Make a new backup first.";
 export const RESTORE_ASK = "Restore will replace all data on this phone. Continue?";

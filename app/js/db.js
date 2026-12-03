@@ -42,24 +42,22 @@ export function openDatabase(name) {
       }
       if (event.oldVersion < 4) {
         // Teams (GDA-70). Adds data only: one team, and a teamId on each player and game.
-        // Nothing else is changed or deleted, and the old Sheet setting stays where it is.
+        // Nothing else is changed or deleted.
         const teams = db.createObjectStore("teams", { keyPath: "id", autoIncrement: true });
         const meta = tx.objectStore("meta");
-        meta.get("sheetSettings").onsuccess = guarded((found) => {
-          teams.add(firstTeam(found.target.result?.value)).onsuccess = guarded((added) => {
-            const teamId = added.target.result;
-            meta.put({ key: "currentTeamId", value: teamId }); // The chosen team.
-            for (const storeName of ["players", "games"]) {
-              tx.objectStore(storeName).openCursor().onsuccess = guarded((step) => {
-                const cursor = step.target.result;
-                if (cursor) {
-                  cursor.update(withTeamId(cursor.value, teamId));
-                  // UPGRADE-STEP-DONE (the browser check breaks the upgrade here on purpose)
-                  cursor.continue();
-                }
-              });
-            }
-          });
+        teams.add(firstTeam()).onsuccess = guarded((added) => {
+          const teamId = added.target.result;
+          meta.put({ key: "currentTeamId", value: teamId }); // The chosen team.
+          for (const storeName of ["players", "games"]) {
+            tx.objectStore(storeName).openCursor().onsuccess = guarded((step) => {
+              const cursor = step.target.result;
+              if (cursor) {
+                cursor.update(withTeamId(cursor.value, teamId));
+                // UPGRADE-STEP-DONE (the browser check breaks the upgrade here on purpose)
+                cursor.continue();
+              }
+            });
+          }
         });
       }
       if (event.oldVersion < 5) {
@@ -231,7 +229,7 @@ export function setMeta(db, key, value) {
 
 // ---- Backup and restore (GDA-153) ----
 /** Every store, in the order they are written back. */
-export const ALL_STORES = ["players", "meta", "games", "events", "teams", "photos", "logos"];
+const ALL_STORES = ["players", "meta", "games", "events", "teams", "photos", "logos"];
 
 /** Every record of every store, as { players: [...], meta: [...], ... }. One read transaction. */
 export function readAllStores(db) {

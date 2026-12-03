@@ -8,11 +8,11 @@
 import { OLD_FORMATION, formationOf, positionNameIn } from "./formation-rules.js";
 import { BENCH, FINISHED, isBye, SECOND_HALF, SWAP, POSITION_CHANGE, noteOf, potdOf, goalsOf, scoreOf, US, wholeGameBenchNumber, startLineupOf } from "./game-rules.js";
 
-export const BENCH_NAME = "Bench";
+const BENCH_NAME = "Bench";
 export const ABSENT_NAME = "Absent";
 
 /** The position names Ben's Sheet uses, worked out from the game's shape (GDA-22). Games with no shape saved are 3-3-2. */
-export function positionName(place, formation = OLD_FORMATION) {
+function positionName(place, formation = OLD_FORMATION) {
   return positionNameIn(formation, place);
 }
 
@@ -119,7 +119,6 @@ export function buildRecord(game, squad, events) {
 
 /**
  * The game, closed for good with its record stored on it. Full Time is final.
- * (Older games may carry `toSend` / `sentToSheet` from the removed Sheet connection; the app ignores them.)
  */
 export function gameAtFullTime(game, record) {
   const { atKickOff, ...rest } = game; // GDA-98: no Undo kick-off after Full Time.
@@ -172,18 +171,8 @@ export function csvCell(value) {
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-/**
- * The CSV text: one row per player, NO heading row (the Full Time summary file), fixed column order: date, opposition, us, them, player, position
- * 1st half, position 2nd half, goals, bench order (GDA-56; blank for older games). The game fields repeat on every row.
- */
-export function recordToCsv(record) {
-  return record.players
-    .map((p) => [record.date, record.opposition, record.us, record.them, p.name, p.firstHalf, p.secondHalf, p.goals, p.benchOrder ?? ""].map(csvCell).join(",") + "\n")
-    .join("");
-}
-
 /** True for a finished game that has a record (old test games have none). */
-export function hasRecord(game) {
+function hasRecord(game) {
   return game.state === FINISHED && Boolean(game.record);
 }
 

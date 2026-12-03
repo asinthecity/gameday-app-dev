@@ -7,7 +7,6 @@ import { teamIdOf } from "./team-rules.js";
 
 export const NOTHING_TO_EXPORT = "Nothing to export yet. Finish a game first.";
 export const EXPORT_FAILED = "Could not make the export. Please try again.";
-export const EXPORT_HINT = "Open the file in Google Sheets via Drive, or use File > Import.";
 
 /** The column headings, in the order of the rows. */
 export const EXPORT_HEADINGS = ["Team", "Game ID", "Date", "Opposition", "Us", "Them", "Player", "Number", "1st half", "2nd half", "Goals", "Bench order", "Home/Away", "Field", "Coach's note", "Player of the day"];

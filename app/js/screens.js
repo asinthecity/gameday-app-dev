@@ -13,7 +13,6 @@ import { LIST_COLUMNS, listMeasure, listRows } from "./season-list-rules.js";
 import { AREAS, seasonTotals, potdListRows } from "./season-rules.js";
 import { gamesPlayed, goalDifferenceText, historyRows, resultRows, teamRecord } from "./history-rules.js";
 import { checkFormation, formatFormationDigits, formationOf, pitchRows } from "./formation-rules.js";
-import { EXPORT_HINT } from "./export-rules.js";
 import { canSaveName, initialsFor, shirtNumberOf } from "./squad-rules.js";
 import { isNewName, matching, ofOurTeam, sortedList, tidyName } from "./opposition-rules.js";
 import { clubOf, sortedClubs } from "./club-rules.js";
@@ -182,11 +181,14 @@ export function setPhotos(photos) {
   currentPhotos = photos;
 }
 
+const ABOUT_TEXT = "Game Day makes coaching kids' community sport easier. We want every child to get involved and fall in love with the game. It's a passion project. All feedback is welcome.";
+const PRIVACY_NOTE = "Your teams, players, games and photos stay on this phone.";
+
 function updateCard(notice, actions) {
   if (!notice.show) {
     return null;
   }
-  const button = notice.canUpdate ? h("button", { class: "btn", onclick: actions.applyUpdate }, "Update") : null;
+  const button = notice.canUpdate ? h("button", { class: "btn pri", id: "applyUpdate", onclick: actions.applyUpdate }, "Update") : null; // GDA-244: the one Main button on About
   return h("div", { class: "card" }, h("b", {}, notice.text), problemLine(notice.problem), button);
 }
 
@@ -509,7 +511,7 @@ function homeScreen(state, actions) {
   const topMenu = h(
     "div",
     { class: "menuwrap topMenuWrap" },
-    h("button", { class: "ic topMenuBtn", "aria-label": "Menu", onclick: actions.openTopMenu }, "\u2630"),
+    h("button", { class: "ic topMenuBtn", "aria-label": "Menu", onclick: actions.openTopMenu }, "\u2630", state.updateNotice.show ? h("span", { class: "notifDot", "aria-hidden": "true" }) : null),
     // The items stay in the page but hidden until ☰ is tapped.
     h(
       "div",
@@ -527,16 +529,9 @@ function homeScreen(state, actions) {
         h("div", { class: "mhd" }, "App"),
         h("button", { class: "mi clubsItem", onclick: actions.openClubs }, "Clubs"), // GDA-220: clubs, shared by all our teams
         h("button", { class: "mi appTour", onclick: actions.appTour }, "App tour"), // GDA-212
-        h("button", { class: "mi sendFeedback", onclick: actions.sendFeedback }, "Send feedback"), // GDA-216
-        // GDA-189: one CSV of every team's finished games, with a one-line hint on what to do with it.
-        h("button", { class: "mi exportData", onclick: actions.exportData }, "Export to spreadsheet"),
-        h("div", { class: "exportHint" }, EXPORT_HINT),
-        // GDA-153: one file with everything on the phone.
-        h("button", { class: "mi backUpData", onclick: actions.backUpData }, "Back up data"),
-        h("button", { class: "mi d restoreData", onclick: actions.askRestore }, "Restore data"),
-        h("div", { class: "ver" }, `Version ${self.GAMEDAY_VERSION}`),
-        // GDA-222: only when this copy counts (it has a site code), so the line never describes something that is not happening.
-        siteCode(self.GAMEDAY_CONFIG) ? h("div", { class: "countNote" }, COUNT_NOTE) : null
+        h("button", { class: "mi backupItem", onclick: actions.openDataBackup }, "Data back up"), // GDA-244: Export, Back up and Restore live on this page
+        // GDA-244: About holds the version, feedback and the update. "Update ready" (and the dot on ☰) shows only while an update waits.
+        h("button", { class: "mi aboutItem", onclick: actions.openAbout }, h("span", {}, "About"), state.updateNotice.show ? h("span", { class: "upReady" }, "Update ready") : null)
       )
     )
   );
@@ -556,12 +551,53 @@ function homeScreen(state, actions) {
           h("div", { class: "pop teamList" + (state.teamListOpen ? " show" : "") }, ...teamMenuItems(state, actions))
         )
       ),
-      h("div", { class: "body homeBody" }, updateCard(state.updateNotice, actions), problemLine(state.problem), gamesTile, ...season, ...addPlayers),
+      h("div", { class: "body homeBody" }, problemLine(state.problem), gamesTile, ...season, ...addPlayers),
       newGamePill,
       noteSheet(state, null, actions), // a player's profile opened from the Players tab (figures only)
-      restoreSheet(state, actions),
       state.archiveId ? archiveSheet(state, actions) : null, // GDA-219: a bye row's Archive confirm (a game's own is on its details sheet)
     ].filter(Boolean),
+  };
+}
+
+/** GDA-244: ☰ > Data back up. Export, Back up and Restore (moved from the menu; each does what it did there). Restore is last, red and set apart. */
+function backupScreen(state, actions) {
+  const action = (cls, label, hint, onclick) => h("button", { type: "button", class: "setrow rowbtn actRow " + cls, onclick }, h("span", {}, label), h("span", { class: "hint" }, hint));
+  return {
+    nodes: [
+      header("Data back up", actions.goHome),
+      h(
+        "div",
+        { class: "body" },
+        h("p", { class: "fineprint", id: "privacyNote" }, PRIVACY_NOTE), // Ben, Gate R: the privacy line is the intro of Data back up
+        problemLine(state.problem),
+        setCard(
+          action("exportData", "Export to spreadsheet", "A table of every team's finished games, to open in a spreadsheet. It cannot be restored.", actions.exportData),
+          action("backUpData", "Back up data", "One file with everything on this phone: teams, players, games, photos and settings. Keep it somewhere safe.", actions.backUpData)
+        ),
+        h("div", { class: "setcard apart" }, action("d restoreData", "Restore data", "Replaces everything on this phone with a backup file.", actions.askRestore))
+      ),
+      restoreSheet(state, actions),
+    ],
+  };
+}
+
+/** GDA-244: ☰ > About. Name and logo, what the app is for, the update card (only while one waits), Version, Send feedback, and (real copy only) the counting note. */
+function aboutScreen(state, actions) {
+  return {
+    nodes: [
+      header("About", actions.goHome),
+      h(
+        "div",
+        { class: "body" },
+        h("div", { class: "aboutId" }, h("img", { class: "aboutLogo", src: "icons/icon-180.png", alt: "Game Day logo", draggable: false }), h("b", {}, "Game Day")),
+        h("div", { class: "card" }, h("p", { id: "aboutText" }, ABOUT_TEXT)),
+        updateCard(state.updateNotice, actions),
+        setCard(h("div", { class: "setrow", id: "aboutVersion" }, `Version ${self.GAMEDAY_VERSION}`)),
+        h("button", { class: "btn sendFeedback", id: "sendFeedback", onclick: actions.sendFeedback }, "Send feedback"), // GDA-216
+        // GDA-222: only when this copy counts (it has a site code), so the line never describes something that is not happening.
+        siteCode(self.GAMEDAY_CONFIG) ? h("p", { class: "fineprint countNote" }, COUNT_NOTE) : null
+      ),
+    ],
   };
 }
 
@@ -3095,6 +3131,8 @@ const SCREENS = {
   squad: squadScreen,
   history: historyScreen,
   clubs: clubsScreen,
+  backup: backupScreen,
+  about: aboutScreen,
   opposition: oppositionScreen,
   club: clubScreen,
   add: addScreen,

@@ -307,6 +307,7 @@ function goTo(screen) {
   state.noteDraft = null;
   state.potdOpen = false;
   state.clubSheet = null;
+  state.restoreAsk = false; // GDA-244: the Restore confirm lives on the Data back up page
   if (screen !== "fullTime") {
     state.justSaved = false; // The "Game saved" line goes once I leave Full Time.
   }
@@ -833,6 +834,9 @@ const actions = {
     state.historySort = { column: "name", descending: false };
     goTo("history");
   }),
+  // GDA-244: ☰ > Data back up and ☰ > About (the rows moved off the menu; their actions are unchanged).
+  openDataBackup: tap(() => goTo("backup")),
+  openAbout: tap(() => goTo("about")),
   // GDA-220: ☰ > Clubs, the clubs A-Z, shared by all our teams.
   openClubs: tap(() => {
     state.topMenuOpen = false;
@@ -2047,9 +2051,9 @@ async function restoreFrom(file) {
   }
 }
 
-/** A new version may be noticed at any moment. Only Home shows it, so only Home redraws. */
+/** A new version may be noticed at any moment. Home shows the dot and About shows the card (GDA-244), so those two redraw. */
 function onUpdateNews() {
-  if (state.screen === "home") {
+  if (state.screen === "home" || state.screen === "about") {
     draw();
   }
 }

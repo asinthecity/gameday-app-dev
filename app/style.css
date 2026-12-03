@@ -301,13 +301,13 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 .lu .slot .ci { margin: 0 0 var(--dots-hang); }
 .lu .ci .in { display: block; }
 .lu .av { line-height: 1; }
-/* GDA-160: a bench player's ring and time tag are the pill's colour for that player's own wait (white to strong pink); the ring never goes paler than --ring-floor.
+/* GDA-160: a bench player's ring and time tag are the pill's colour for that player's own wait (white to strong pink); the ring is always the full --tag-off pink (GDA-247); only its filled length shows progress.
    White words on the tag from the same point as on the pill (class wh). No red anywhere on the bench. */
-.row.live .slot { --wait-fade: 0; --wait-colour: color-mix(in srgb, var(--tag-off) calc(var(--wait-fade) * 100%), var(--card)); --ring-colour: color-mix(in srgb, var(--tag-off) calc(max(var(--wait-fade), var(--ring-floor)) * 100%), var(--card)); }
-.row.live .r1 { stroke: var(--ring-colour); }
+.row.live .slot { --wait-fade: 0; --wait-colour: color-mix(in srgb, var(--tag-off) calc(var(--wait-fade) * 100%), var(--card)); }
+.row.live .r1 { stroke: var(--tag-off); }
 .row.live .tm { background: var(--wait-colour); }
 .row.live .slot.wh .tm { color: var(--card); }
-@supports not (background: color-mix(in srgb, red 50%, white)) { .row.live .slot { --wait-colour: var(--tag-off); --ring-colour: var(--tag-off); } } /* so the initials' box is as tall as the letters and centres exactly */
+@supports not (background: color-mix(in srgb, red 50%, white)) { .row.live .slot { --wait-colour: var(--tag-off); } } /* so the initials' box is as tall as the letters and centres exactly */
 .lu .row.live .tm { top: 0; }
 .lu .row.live.many .tm { top: auto; } /* the bench time tag starts at the ring box's top edge, so it stays clear of the centred initials (7 or more subs: see .many below) */
 .lu .dots { bottom: calc(-1 * var(--dots-hang)); }
@@ -358,13 +358,13 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 
 
 /* The swap pill (GDA-125): 112 x 60 in the pitch's bottom-right corner, in the keeper's row. One size in every state; only fill, outline and words change.
-   GDA-140: the pill and its outer ring fade from white to the OFF-tag pink as Swap Time nears (--pill-fade, 0 to 1, set by drawSwapPill) and stay pink
+   GDA-140/247: the pill fills from white to the OFF-tag pink over the last 15 s before Swap Time (--pill-fade, 0 to 1, set by drawSwapPill) and stay pink
    when late; no red on the pill. Words always carry the message, not colour alone. */
 .pill { position: absolute; right: var(--s10); bottom: var(--s6); z-index: 6; box-sizing: border-box; width: var(--s64); height: var(--s64); border-radius: var(--r-round); overflow: hidden; --pill-fade: 0; --pill-colour: color-mix(in srgb, var(--tag-off) calc(var(--pill-fade) * 100%), var(--card)); background: var(--pill-colour); color: var(--ink); box-shadow: 0 0 0 var(--s2) var(--card), var(--ring-drop), var(--shadow-fab); display: flex; align-items: center; justify-content: center; }
 .pill .ptx { position: relative; display: flex; flex-direction: column; align-items: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pill .lg { font-size: var(--fs-title); font-weight: var(--bold); line-height: var(--s22); }
 .pill .md { font-size: var(--fs-pill-time); font-weight: var(--bold); line-height: var(--s18); }
-.pill .pr .r1 { stroke: color-mix(in srgb, var(--tag-off) calc(max(var(--pill-fade), var(--ring-floor)) * 100%), var(--card)); stroke-linecap: round; } /* GDA-164: the same pink fade as the bench rings, never violet, never paler than the floor */
+.pill .pr .r1 { stroke: var(--tag-off); stroke-linecap: round; } /* GDA-247: the ring is always the full pink, like the bench rings; only its length shows progress */
 .pill .sm { font-size: var(--fs-pill-word); font-weight: var(--bold); line-height: var(--s12); letter-spacing: var(--tracking-caps); }
 .pill.timeup { background: var(--grad-alert); }
 .pill.white { color: var(--card); } /* GDA-140 (Ben, version 78): white words on the dark pink at Swap Time and late (3.6:1, large bold text) */

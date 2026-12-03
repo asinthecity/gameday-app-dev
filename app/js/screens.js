@@ -1465,8 +1465,8 @@ function playerSlot(player, state, canMove, isKeeper = false, benchTimer = false
   return h(
     "div",
     {
-      class: ["slot", planned ? "plan" : "", isKeeper ? "keeper" : "", planBench && shown.seconds !== null && ringFraction(shown.seconds, rotation) >= PILL_WHITE_FROM ? "wh" : ""].join(" ").trim(),
-      ...(planBench && shown.seconds !== null ? { style: `--wait-fade: ${ringFraction(shown.seconds, rotation).toFixed(3)}` } : {}), // GDA-160: ring and tag colour for a frozen plan circle
+      class: ["slot", planned ? "plan" : "", isKeeper ? "keeper" : "", planBench && shown.seconds !== null && tagFade(shown.seconds, rotation) >= PILL_WHITE_FROM ? "wh" : ""].join(" ").trim(),
+      ...(planBench && shown.seconds !== null ? { style: `--wait-fade: ${tagFade(shown.seconds, rotation).toFixed(3)}` } : {}), // GDA-160: ring and tag colour for a frozen plan circle
       ...(canMove ? { "data-player": player.id } : {}),
       ...((!state.viewId || canCorrectFinished(openGame(state))) && (canCorrect(openGame(state)) || (openGame(state).state === NOT_STARTED && !openGame(state).absent.includes(player.id))) ? { "data-note": player.id } : {}), // GDA-81/109: can be held for the profile (not an Absent circle, not a saved game)
       ...(planBench && !afterHalf ? { "data-plan-bench": player.id } : {}), // GDA-107: the plan's bench circles move with the 1st half
@@ -2394,7 +2394,12 @@ export function drawClock(state) {
  * no red, no change to light pink; GDA-160), and "TIME" when the half length is reached. While "Undo" is showing the pill is left alone. Time only, no
  * names. The words carry the message, not colour alone. The pill never changes size, so the pitch never moves.
  */
-const PILL_WHITE_FROM = 0.85; // how far the white-to-pink fade must have gone (0 to 1) before the pill text turns white
+const PILL_FADE_SECONDS = 15; // GDA-247: the pill stays white until this many seconds before Swap Time, then fades to full pink at 0:00
+const PILL_WHITE_FROM = 0.80; // how far that fade must have gone (0 to 1) before the pill text turns white (about 0:03)
+/** GDA-247: a bench time tag follows the pill: white until PILL_FADE_SECONDS before the player's wait ends, then fades to full pink (0 to 1). */
+function tagFade(seconds, rotation) {
+  return Math.min(1, Math.max(0, 1 - (rotation - seconds) / PILL_FADE_SECONDS));
+}
 function drawSwapPill(game, squad, now, timeUp) {
   const pill = document.getElementById("swapPill");
   if (!pill || pill.classList.contains("undo")) {
@@ -2405,7 +2410,7 @@ function drawSwapPill(game, squad, now, timeUp) {
   // always the biggest thing and never swaps places (Ben, 2026-11-14).
   let lines;
   let look;
-  let fade = 1; // GDA-140: 0 = white (rotation just started) to 1 = pink (Swap Time and later)
+  let fade = 1; // GDA-140: 0 = white (more than 15 s to go) to 1 = pink (Swap Time and later)
   let ring = 0; // how full the ring is, 0 to 1
   if (!message) {
     lines = [["TIME", "lg"]];
@@ -2414,7 +2419,7 @@ function drawSwapPill(game, squad, now, timeUp) {
     lines = [["SWAP", "sm"], [formatMinSec(message.countdown), "md"]]; // GDA-164: round 64px button, short words
     look = message.phase;
     ring = 1 - message.countdown / rotationSecondsOf(game);
-    fade = ring;
+    fade = Math.max(0, 1 - message.countdown / PILL_FADE_SECONDS); // GDA-247: white until 15 s out, full pink at 0:00
   } else {
     // GDA-160: the same two words from due onwards; "+1:10" shows how long overdue. The look stays full pink with white words.
     lines = [["DUE", "sm"], [message.late > 0 ? `+${formatMinSec(message.late)}` : "0:00", "md"]];
@@ -2438,12 +2443,12 @@ function drawSwapPill(game, squad, now, timeUp) {
 }
 
 /**
- * GDA-160: a bench circle's ring and time tag follow the swap pill's white-to-pink fade, for that player's own wait
- * (--wait-fade, 0 to 1; the CSS keeps the ring from going paler than its floor). Once the wait reaches the white-words point
+ * GDA-160: a bench circle's ring and time tag follow the swap pill's timing, for that player's own wait (white until 15 s before it ends, GDA-247)
+ * (--wait-fade, 0 to 1, for the tag only; the ring is always full pink since GDA-247). Once the wait reaches the white-words point
  * the tag's words go white, as the pill's do. Full pink and white words stay for as long as the player is overdue.
  */
 function setWaitFade(slot, seconds, rotation) {
-  const fade = ringFraction(seconds, rotation);
+  const fade = tagFade(seconds, rotation);
   slot.style.setProperty("--wait-fade", fade.toFixed(3));
   slot.classList.toggle("wh", fade >= PILL_WHITE_FROM);
 }

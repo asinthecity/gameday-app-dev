@@ -952,9 +952,11 @@ details.gameSettings[open] #gameSettingsValues > span:first-child { display: non
 .mi.aboutItem { display: flex; align-items: center; justify-content: space-between; gap: var(--s12); }
 .upReady { font-size: var(--fs-small); color: var(--muted); }
 /* GDA-244: Data back up rows: label with a one-line explanation under it; Restore sits in its own card, a little lower (destructive pattern). */
-.actRow { flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--s2); padding: var(--s8) var(--s16); }
-.actRow .hint { font-size: var(--fs-small); color: var(--muted); }
-.actRow.d { color: var(--danger); }
+.actRow { flex-wrap: nowrap; gap: var(--s12); padding: var(--s8) var(--s16); } /* GDA-244: title + explanation left, Row button right */
+.actRow .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.actRow .hint { margin-top: 0; font-size: var(--fs-small); color: var(--muted); }
+.actRow .btn { flex: none; width: auto; min-width: var(--s64); min-height: var(--s44); padding: 0 var(--s10); }
+.actRow.d .tx > span:first-child { color: var(--danger); }
 .setcard.apart { margin-top: var(--s12); }
 /* GDA-244: About page. */
 .aboutId { display: flex; flex-direction: column; align-items: center; gap: var(--s6); padding-top: var(--s8); }

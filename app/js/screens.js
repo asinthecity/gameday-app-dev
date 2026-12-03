@@ -182,7 +182,7 @@ export function setPhotos(photos) {
 }
 
 const ABOUT_TEXT = "Game Day makes coaching kids' community sport easier. We want every child to get involved and fall in love with the game. It's a passion project. All feedback is welcome.";
-const PRIVACY_NOTE = "Your teams, players, games and photos stay on this phone.";
+const PRIVACY_NOTE = "All your Game Day data stays in the app. It doesn't go anywhere else. Your teams, games, names and photos all stay here. Unless you want it to.";
 
 function updateCard(notice, actions) {
   if (!notice.show) {
@@ -561,7 +561,9 @@ function homeScreen(state, actions) {
 
 /** GDA-244: ☰ > Data back up. Export, Back up and Restore (moved from the menu; each does what it did there). Restore is last, red and set apart. */
 function backupScreen(state, actions) {
-  const action = (cls, label, hint, onclick) => h("button", { type: "button", class: "setrow rowbtn actRow " + cls, onclick }, h("span", {}, label), h("span", { class: "hint" }, hint));
+  // A plain row: title and one-line explanation on the left, the Row button (the only tap target) on the right. `red` makes the title red (Restore).
+  const action = (cls, label, hint, btnLabel, onclick, red) =>
+    h("div", { class: "setrow actRow" + (red ? " d" : "") }, h("div", { class: "tx" }, h("span", {}, label), h("span", { class: "hint" }, hint)), h("button", { type: "button", class: "btn " + cls, onclick }, btnLabel));
   return {
     nodes: [
       header("Data back up", actions.goHome),
@@ -571,10 +573,10 @@ function backupScreen(state, actions) {
         h("p", { class: "fineprint", id: "privacyNote" }, PRIVACY_NOTE), // Ben, Gate R: the privacy line is the intro of Data back up
         problemLine(state.problem),
         setCard(
-          action("exportData", "Export to spreadsheet", "A table of every team's finished games, to open in a spreadsheet. It cannot be restored.", actions.exportData),
-          action("backUpData", "Back up data", "One file with everything on this phone: teams, players, games, photos and settings. Keep it somewhere safe.", actions.backUpData)
+          action("exportData", "Export to spreadsheet", "A table of every team's finished games, to open in a spreadsheet. It cannot be restored.", "Export", actions.exportData),
+          action("backUpData", "Back up data", "One file with everything on this phone: teams, players, games, photos and settings. Keep it somewhere safe.", "Back up", actions.backUpData)
         ),
-        h("div", { class: "setcard apart" }, action("d restoreData", "Restore data", "Replaces everything on this phone with a backup file.", actions.askRestore))
+        h("div", { class: "setcard apart" }, action("restoreData", "Restore data", "Replaces everything on this phone with a backup file.", "Restore", actions.askRestore, true))
       ),
       restoreSheet(state, actions),
     ],

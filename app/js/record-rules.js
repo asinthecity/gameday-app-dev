@@ -104,6 +104,7 @@ export function buildRecord(game, squad, events) {
     players: squad.map((p) => ({
       id: p.id, // GDA-178: season totals match by ID, so a rename or a twin name cannot mix players up.
       name: p.name,
+      ...(Number.isInteger(p.number) ? { number: p.number } : {}), // GDA-73: the shirt number as it was at Full Time
       firstHalf: isAbsent(p) && !played(first, p) ? ABSENT_NAME : halfPosition(first.get(p.id), formationOf(game, 1)),
       secondHalf: isAbsent(p) && !played(second, p) ? ABSENT_NAME : halfPosition(second.get(p.id), formationOf(game, 2)),
       goals: goals.filter((g) => g.side === US && g.scorerId === p.id).length,

@@ -75,7 +75,7 @@ import { addFieldByHand, removeField, renameField } from "./field-rules.js";
 import { loadLogos, removeLogo, saveLogo } from "./logo-store.js";
 import { loadClubLogos, saveClubLogos } from "./club-logo-store.js";
 import { logoForOpposition, renamedClubLogo, withClubLogo, withoutClubLogo } from "./club-logo-rules.js";
-import { cleanName, duplicateNameMessage } from "./squad-rules.js";
+import { NUMBER_PROBLEM, cleanName, duplicateNameMessage, parseShirtNumber } from "./squad-rules.js";
 import { addPlayer, loadSquad, removePlayer, renamePlayer } from "./squad-store.js";
 import { addTeam, archiveTeam, bringBackTeam, deleteTeam, loadTeams, removeOldSheetSetting, switchTeam, updateTeam } from "./team-store.js";
 import { rememberFirstTeamId, canSwitchTeams, cleanTeamForm, deleteRefusal, newGameFormFor, teamFormValues, teamValuesToSave } from "./team-rules.js";
@@ -353,6 +353,11 @@ function tap(handler) {
   };
 }
 
+/** GDA-73: the shirt number box read as { ok, value }. */
+function numberTyped() {
+  return parseShirtNumber(document.getElementById("num").value);
+}
+
 function nameTyped() {
   return cleanName(document.getElementById("nm").value);
 }
@@ -361,6 +366,14 @@ function showCannotOpen(error) {
   console.warn("Could not read the database", error);
   state.screen = "cannotOpen";
   draw();
+}
+
+/** GDA-73: true (and the message shown, typed name and number kept) when the shirt number is not a whole number from 0 to 99. */
+function refuseNumber() {
+  if (numberTyped().ok) return false;
+  state.problem = NUMBER_PROBLEM;
+  drawKeepingTypedName();
+  return true;
 }
 
 /** GDA-197: true (and the problem line shown, typed name kept) when the name is already in this squad. */
@@ -382,9 +395,11 @@ async function refuseDuplicate(name, exceptId) {
 /** Redraws the add or edit screen without losing what is typed in the name box. */
 function drawKeepingTypedName() {
   const typed = document.getElementById("nm").value;
+  const typedNumber = document.getElementById("num").value; // GDA-73: a refused number stays in its box
   draw();
   const box = document.getElementById("nm");
   box.value = typed;
+  document.getElementById("num").value = typedNumber;
   box.dispatchEvent(new Event("input")); // Keeps Save available or unavailable to match.
 }
 
@@ -1064,15 +1079,19 @@ const actions = {
   saveNew: tap(async () => {
     const name = nameTyped();
     if (name) {
+      if (refuseNumber()) return;
       if (await refuseDuplicate(name, null)) return;
-      saveThenShowSquad(() => addPlayer(db, name, state.currentTeamId, state.firstTeamId));
+      const number = numberTyped().value;
+      saveThenShowSquad(() => addPlayer(db, name, state.currentTeamId, state.firstTeamId, number));
     }
   }),
   saveRename: tap(async () => {
     const name = nameTyped();
     if (name) {
+      if (refuseNumber()) return;
       if (await refuseDuplicate(name, state.editId)) return;
-      saveThenShowSquad(() => renamePlayer(db, state.editId, name));
+      const number = numberTyped().value;
+      saveThenShowSquad(() => renamePlayer(db, state.editId, name, number));
     }
   }),
   askRemove: tap(() => {

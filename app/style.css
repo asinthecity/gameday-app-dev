@@ -83,6 +83,7 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 .prow .av { flex: none; width: var(--s36); height: var(--s36); font-size: var(--fs-small); }
 .prow .discSpace { flex: none; width: var(--s36); height: var(--s36); } /* GDA-219: the Bye row keeps the disc's space so "Bye" lines up with the team names */
 .prow .pn { flex: 1; min-width: 0; font-weight: var(--bold); overflow-wrap: anywhere; }
+.prow .sn { flex: none; color: var(--muted); } /* GDA-73: "#7" beside the name; no number, no element */
 .prow .btn { flex: none; width: auto; min-width: var(--s64); min-height: var(--s44); font-size: var(--fs-body); padding: 0 var(--s10); }
 
 /* Settings rows (GDA-99 rule 6): label left, control or value right, one row height, rows in one white card
@@ -312,6 +313,8 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 /* GDA-162: 3 rows or fewer on the pitch (keeper row counts): bigger circles. Only the photo and initials grow; names and dots keep their size. */
 .lu .pitch.roomy .ci { width: var(--circle-large); height: var(--circle-large); }
 .lu .pitch.roomy .av { font-size: var(--fs-initial-large); }
+/* GDA-73: a shirt number in the pitch circle is 20px bold (the title size), on every pitch size; on the bench it keeps the initials' own size steps */
+.lu .pitch .av.num, .lu .pitch.roomy .av.num { font-size: var(--fs-title); }
 /* 5 or more subs: the slot is narrow, so smaller letters */
 .row.live.snug .ci.dotted .av { font-size: var(--fs-small); }
 /* 7 or more subs: the time tag sits centred over the circle's bottom edge, so the dots go below it. */

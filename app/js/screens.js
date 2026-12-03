@@ -14,7 +14,7 @@ import { AREAS, seasonTotals, potdListRows } from "./season-rules.js";
 import { gamesPlayed, goalDifferenceText, historyRows, resultRows, teamRecord } from "./history-rules.js";
 import { checkFormation, formatFormationDigits, formationOf, pitchRows } from "./formation-rules.js";
 import { EXPORT_HINT } from "./export-rules.js";
-import { canSaveName, initialsFor } from "./squad-rules.js";
+import { canSaveName, initialsFor, shirtNumberOf } from "./squad-rules.js";
 import { isNewName, matching, ofOurTeam, sortedList, tidyName } from "./opposition-rules.js";
 import { clubOf, sortedClubs } from "./club-rules.js";
 import { logoOfClub, logoOfTeam } from "./club-logo-rules.js";
@@ -169,10 +169,15 @@ function navBar(title, tag, state, actions, pinned = false) {
 }
 
 /** The player's photo if they have one (GDA-52), otherwise their coloured initials. */
-function avatar(player, photos = currentPhotos) {
+function avatar(player, photos = currentPhotos, showNumber = false) {
   const photo = photos[player.id];
   if (photo) {
     return h("div", { class: "av pic" }, h("img", { src: photo, alt: "", draggable: false }));
+  }
+  // GDA-73: on the pitch and bench the shirt number replaces the initials (0 shows as "0").
+  const number = showNumber ? shirtNumberOf(player) : null;
+  if (number !== null) {
+    return h("div", { class: "av num c" + player.colour }, h("span", { class: "in" }, String(number)));
   }
   return h("div", { class: "av c" + player.colour }, h("span", { class: "in" }, initialsFor(player.name)));
 }
@@ -572,6 +577,7 @@ function squadScreen(state, actions) {
       { class: "prow", "data-player": player.id },
       avatar(player),
       h("span", { class: "pn" }, player.name),
+      shirtNumberOf(player) !== null ? h("span", { class: "sn" }, "#" + shirtNumberOf(player)) : null, // GDA-73
       h("button", { class: "btn", onclick: () => actions.openEdit(player.id) }, "Edit")
     )
   );
@@ -586,7 +592,7 @@ function squadScreen(state, actions) {
 }
 
 /** The name box and Save button, shared by the add and edit screens. */
-function nameForm(startingName, onSave) {
+function nameForm(startingName, startingNumber, onSave) {
   const save = h("button", { class: "btn pri", id: "save", disabled: !canSaveName(startingName), onclick: onSave }, "Save");
   const input = h("input", {
     id: "nm",
@@ -601,14 +607,18 @@ function nameForm(startingName, onSave) {
   });
   input.value = startingName;
   const field = h("div", { class: "f" }, h("label", { for: "nm" }, h("span", {}, "First name")), input);
-  return [setCard(field), save];
+  // GDA-73: the optional shirt number, a plain text box that brings up the number keypad. Checked on Save.
+  const number = h("input", { id: "num", type: "text", inputmode: "numeric", autocomplete: "off", placeholder: "Optional" });
+  number.value = startingNumber;
+  const numberField = h("div", { class: "f" }, h("label", { for: "num" }, h("span", {}, "Shirt number")), number);
+  return [setCard(field, numberField), save];
 }
 
 function addScreen(state, actions) {
   return {
     nodes: [
       header("Add player", actions.leaveAdd),
-      h("div", { class: "body" }, ...nameForm("", actions.saveNew), problemLine(state.problem)),
+      h("div", { class: "body" }, ...nameForm("", "", actions.saveNew), problemLine(state.problem)),
     ],
   };
 }
@@ -651,7 +661,7 @@ function editScreen(state, actions) {
         "div",
         { class: "body" },
         photoBlock(player, actions),
-        ...nameForm(player.name, actions.saveRename),
+        ...nameForm(player.name, shirtNumberOf(player) === null ? "" : String(shirtNumberOf(player)), actions.saveRename),
         problemLine(state.problem),
         h("button", { class: "btn redtext gapbig", onclick: actions.askRemove }, "Remove from squad")
       ),
@@ -1385,7 +1395,8 @@ function playerSlot(player, state, canMove, isKeeper = false, benchTimer = false
   // A planned swap: OFF and ON tags on the circles (GDA-75), and a dotted line between them (GDA-80, drawPairLines).
   const planTag = plannedOff ? h("span", { class: "pt" }, "OFF") : null; // GDA-165: no ON tag; the dotted line pairs the players
   // The keeper is shown by a glove dot under the circle (GDA-99: no "GK" text after the name).
-  const nameLine = h("div", { class: "nm" }, player.name);
+  const plateNumber = currentPhotos[player.id] ? shirtNumberOf(player) : null; // GDA-73: a photo keeps the face, so the number leads the name ("7 Ben")
+  const nameLine = h("div", { class: "nm" }, plateNumber === null ? player.name : `${plateNumber} ${player.name}`);
   return h(
     "div",
     {
@@ -1396,7 +1407,7 @@ function playerSlot(player, state, canMove, isKeeper = false, benchTimer = false
       ...(planBench && !afterHalf ? { "data-plan-bench": player.id } : {}), // GDA-107: the plan's bench circles move with the 1st half
       ...(benchTimer ? { "data-bench": player.id } : {}), // Marks a timer circle; it is not draggable.
     },
-    h("div", { class: dotData ? "ci dotted" : "ci" }, avatar(player), isKeeper && !started ? h("span", { class: "gkb", "aria-hidden": "true" }, icon("glove")) : null, chartLevels && !started && chartLevels.has(player.id) ? seasonChart(chartLevels.get(player.id)) : null, benchTimer && !afterHalf ? ring(dims, 0) : planBench || (afterHalf && benchTimer) ? ring(dims, !shown || shown.seconds === null ? 0 : ringFraction(shown.seconds, rotation)) : null, dots, planTag, benchTimer && !afterHalf ? h("div", { class: "tm" }) : planBench && shown.seconds !== null ? h("div", { class: "tm" }, benchTimerText(shown.seconds)) : null), // Bench time: a small tag at the circle's bottom-right; drawBenchTimers fills it.
+    h("div", { class: dotData ? "ci dotted" : "ci" }, avatar(player, currentPhotos, true), isKeeper && !started ? h("span", { class: "gkb", "aria-hidden": "true" }, icon("glove")) : null, chartLevels && !started && chartLevels.has(player.id) ? seasonChart(chartLevels.get(player.id)) : null, benchTimer && !afterHalf ? ring(dims, 0) : planBench || (afterHalf && benchTimer) ? ring(dims, !shown || shown.seconds === null ? 0 : ringFraction(shown.seconds, rotation)) : null, dots, planTag, benchTimer && !afterHalf ? h("div", { class: "tm" }) : planBench && shown.seconds !== null ? h("div", { class: "tm" }, benchTimerText(shown.seconds)) : null), // Bench time: a small tag at the circle's bottom-right; drawBenchTimers fills it.
     nameLine
   );
 }

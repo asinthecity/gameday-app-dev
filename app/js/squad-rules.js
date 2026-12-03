@@ -23,6 +23,25 @@ export function initialsFor(name) {
   return letters.slice(0, 2).join("").toUpperCase();
 }
 
+export const NUMBER_PROBLEM = "Enter a whole number from 0 to 99";
+
+/**
+ * GDA-73: the shirt number typed in the box. Blank means no number (value null). Otherwise one or two digits
+ * (0 to 99; "07" is 7). Anything else (negative, decimal, 3 digits, letters) is refused: ok is false.
+ */
+export function parseShirtNumber(text) {
+  const typed = String(text ?? "").trim();
+  if (typed === "") {
+    return { ok: true, value: null };
+  }
+  return /^\d{1,2}$/.test(typed) ? { ok: true, value: Number(typed) } : { ok: false, value: null };
+}
+
+/** A player's shirt number if they have one (0 counts), otherwise null. Old players have none. */
+export function shirtNumberOf(player) {
+  return Number.isInteger(player?.number) ? player.number : null;
+}
+
 /**
  * The colour for a new player, taken in turn. The count includes removed
  * players, so it only ever goes up. The colour is stored with the player and

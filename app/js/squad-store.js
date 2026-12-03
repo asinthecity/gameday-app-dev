@@ -1,7 +1,7 @@
 // Saving and loading players. Each change here is one transaction, so a player
 // is either fully saved or not changed at all.
 //
-// A player is { id, name, colour, active }. Removing sets active to false and
+// A player is { id, name, colour, active, number? } (number = the optional shirt number, GDA-73). Removing sets active to false and
 // keeps the record, because past game records still need the name (GDA-46).
 //
 // Adding or renaming a player needs no change to any game: games hold player ids,
@@ -20,12 +20,12 @@ export function loadSquad(db, teamId, firstTeamId) {
 }
 
 /** Finishes with the new player's id, once the player is saved. */
-export function addPlayer(db, name, teamId, firstTeamId) {
+export function addPlayer(db, name, teamId, firstTeamId, number = null) {
   return change(db, ["players"], (tx, answer) => {
     const players = tx.objectStore("players");
     players.getAll().onsuccess = (event) => {
       const count = ofTeam(event.target.result, teamId, firstTeamId).length;
-      const player = withTeamId({ name, colour: colourForNewPlayer(count), active: true }, teamId);
+      const player = withTeamId({ name, colour: colourForNewPlayer(count), active: true, ...(number === null ? {} : { number }) }, teamId);
       players.add(player).onsuccess = (added) => answer(added.target.result);
     };
   });
@@ -46,8 +46,9 @@ function updatePlayer(db, id, changes) {
   });
 }
 
-export function renamePlayer(db, id, name) {
-  return updatePlayer(db, id, { name });
+/** Saves the name and the shirt number (GDA-73; null clears it) together, in one transaction. */
+export function renamePlayer(db, id, name, number = null) {
+  return updatePlayer(db, id, { name, number });
 }
 
 /** Takes the player out of the squad and out of every game not yet started, in one transaction. */

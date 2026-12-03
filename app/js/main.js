@@ -284,6 +284,8 @@ function draw() {
 }
 
 function goTo(screen) {
+  // GDA-246: drop the focus (and its typing undo memory) so iPhone Shake to Undo never offers "Undo Typing" on the next screen.
+  document.activeElement?.blur();
   state.screen = screen;
   state.listView = false; // GDA-48: a screen always opens on the Pitch
   state.listTab = "game";

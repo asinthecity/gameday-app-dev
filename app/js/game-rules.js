@@ -1863,6 +1863,46 @@ export function summaryOf(game, players, nameLookup) {
   return { score: scoreOf(game), goals, notes, potd: potdOf(game) === null ? null : nameOf(potdOf(game)) };
 }
 
+/**
+ * GDA-245: the Scorers tab on Full Time, from the game's goals. One line per scorer, ordered by each scorer's first goal in the
+ * Goal list's order (goals with no half count as after every timed goal, in the order added). "Own goal" is one line, placed by
+ * its first goal. "Opposition" is always the last line. Each line: { key, who, side, count, times }, where times is a list of
+ * { half: "1st" | "2nd", minutes: ["5'", "12'"] } (a half with no timed goals is left out; a goal with no time adds to count only).
+ */
+export function scorersOf(game, nameLookup) {
+  const nameOf = nameLookup ?? (() => null);
+  const goals = goalsOf(game);
+  // Timed goals keep their list order; untimed ones (half null) go after them, in the order added.
+  const ordered = [...goals.filter((g) => g.half !== null), ...goals.filter((g) => g.half === null)];
+  const lines = [];
+  const byKey = new Map();
+  for (const goal of ordered) {
+    const them = goal.side === THEM;
+    const key = them ? "them" : goal.scorerId === null ? "own" : `p${goal.scorerId}`;
+    if (!byKey.has(key)) {
+      const who = them ? "Opposition" : goal.scorerId === null ? "Own goal" : nameOf(goal.scorerId) ?? "Goal for us";
+      byKey.set(key, { key, who, side: them ? THEM : US, count: 0, times: [] });
+      lines.push(byKey.get(key));
+    }
+    const line = byKey.get(key);
+    line.count += 1;
+    if (goal.half !== null && typeof goal.minute === "number") {
+      const half = goal.half === "secondHalf" ? "2nd" : "1st";
+      let group = line.times.find((t) => t.half === half);
+      if (!group) {
+        group = { half, minutes: [] };
+        line.times.push(group);
+      }
+      group.minutes.push(`${goal.minute}'`);
+    }
+  }
+  for (const line of lines) {
+    line.times.sort((a, b) => (a.half < b.half ? -1 : 1)); // 1st before 2nd, whatever order the goals came in
+  }
+  // Opposition last, mirroring the Goal list's right-hand rows.
+  return [...lines.filter((l) => l.side !== THEM), ...lines.filter((l) => l.side === THEM)];
+}
+
 // ---- Delete and Archive (moved here from the removed Sheet rules, GDA-189) ----
 
 /** Delete is offered only before START 1ST HALF has been tapped (GDA-66). */

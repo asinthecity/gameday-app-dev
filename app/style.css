@@ -505,13 +505,12 @@ button.photoBig .logo.bigLogo.pic { border-radius: 0; object-fit: contain; } /* 
 .vtBtn input:checked + span { background: var(--card); box-shadow: 0 var(--bw) var(--s3) var(--shadow); font-weight: var(--bold); }
 .vtBtn input:focus-visible + span { outline: var(--bw-signal) solid var(--ink); }
 
-/* Who scored? (GDA-90/91): the picker, above the score header (its z-index is 21), with two sections and a footer. */
+/* Who scored? (GDA-90/91, GDA-248): a full page above the score header (its z-index is 21): hero band, tabs, then the tab's pane. */
 .scrim#goalDialog { z-index: 30; align-items: stretch; }
 #goalDialog .sheet.picker { height: 100%; border-radius: 0; }
-/* GDA-135: Who scored? has the hero band like every other screen, with the Summary pill and a round close button on it. */
-#goalDialog .phead { padding: calc(var(--s12) + env(safe-area-inset-top)) var(--s12) var(--s12) var(--s16); min-height: calc(var(--s68) + env(safe-area-inset-top)); background: var(--grad-hero); border-radius: var(--r-hero); }
-#goalDialog .pkx { background: var(--back-fill); }
-.glbl { grid-column: 1 / -1; }
+#goalDialog .htabs { flex: none; margin: 0 var(--s12); }
+.gpane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.glist { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s12); }
 .gagainst { flex: none; display: flex; flex-direction: column; gap: var(--s6); padding: var(--s10) var(--s12); border-top: var(--bw) solid var(--line); }
 .gagainst .btn { min-height: var(--main-h); }
 .ptile.og { border: var(--bw-signal) dashed var(--edge); }
@@ -591,7 +590,19 @@ button.tl.them { text-align: right; }
 #potdValue .mini { flex: none; width: var(--s36); height: var(--s36); }
 #potdValue .mini .av { font-size: var(--fs-small); }
 .tl .t { flex: none; width: var(--s64); font-weight: var(--bold); color: var(--muted); font-variant-numeric: tabular-nums; }
-/* GDA-155: the plain "Edit goals" text link at the foot of a finished game's goal card. */
+/* GDA-245: the Scorers tab on Full Time. Name, 8 (--s8), balls 2 apart (--s2), 12 (--s12), then the times (14, regular, muted). Opposition mirrored. */
+.sc { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s12); row-gap: var(--s2); min-height: var(--tap); align-content: center; }
+.sc .snm { white-space: nowrap; display: inline-flex; align-items: center; gap: var(--s8); }
+.sc .sbl { display: inline-flex; align-items: center; gap: var(--s2); }
+.sc .ball { display: inline-flex; width: var(--fs-body); height: var(--fs-body); }
+.sc .ball svg { width: 100%; height: 100%; }
+.sc .stm { font-size: var(--fs-times); font-weight: var(--regular); color: var(--muted); display: flex; flex-wrap: wrap; column-gap: var(--s8); }
+.sc .stm span { white-space: nowrap; }
+.sc.them { justify-content: flex-end; text-align: right; flex-wrap: nowrap; }
+.sc.them .snm { color: var(--muted); }
+.sc.them .stm { justify-content: flex-end; }
+#goalsCard .htabs { margin-bottom: var(--s8); }
+/* GDA-155: the plain "Add goal" text link at the foot of a finished game's goal card. */
 .elink { display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--tap); margin-top: var(--s4); padding: 0; border: 0; background: none; color: var(--brand); font: inherit; text-decoration: underline; }
 .nt { gap: var(--s6); white-space: pre-line; }
 .nt b { font-size: var(--fs-body); }

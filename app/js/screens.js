@@ -5,7 +5,7 @@
 // containing < or & just shows as typed.
 
 import { trimmedLine } from "./drag.js";
-import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, formatMinSec, canCreateGame, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, goalFixOf } from "./game-rules.js";
+import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, formatMinSec, canCreateGame, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, scorersOf, goalFixOf } from "./game-rules.js";
 import { LIMITS, atLimit, byLineOffered, byLineOn, byLineResults, calcResult, calcSums, formationOptions, lengthText, swapLine, TURNS } from "./rotation-calc-rules.js";
 import { COUNT_NOTE, siteCode } from "./count-rules.js";
 import { TALLY_COLUMNS, interchangeRows, sortTally, tallyRows } from "./interchange-rules.js";
@@ -1688,7 +1688,6 @@ function notStartedHalf(state, actions, half) {
       bottomBar(state, actions), // empty unless there is an error message
       half === 2 && firstHalfRunning(game) ? goalDialog(state, game, actions) : null,
       noteSheet(state, game, actions), // GDA-109: the player profile (before kick-off: figures only)
-      potdPicker(state, game, actions), // GDA-175: the 2nd half plan (1st half running, or half time) has the row too
     ],
   };
 }
@@ -1761,17 +1760,17 @@ function hereRow(state, game, actions) {
   return h("button", { class: "setrow rowbtn", id: "hereRow", onclick: actions.openHere }, h("span", {}, "Who is here"), h("span", { class: "ro" }, `${here} of ${state.players.length} \u203a`));
 }
 
-/** GDA-121: the row that opens Interchange history (Game details sheet, and the bottom of the Summary page). */
+/** GDA-121: the row that opens Interchange history (Game details sheet and Full Time). */
 function interchangeRow(actions) {
   return h("button", { class: "setrow rowbtn", id: "interchangeRow", onclick: actions.openInterchange }, h("span", {}, "Interchange history"), h("span", { class: "ro" }, "\u203a"));
 }
 
 /**
- * A reusable player picker pop-up (GDA-43; Who scored uses it too, GDA-90). Fixed title and footer,
- * only the grid scrolls. The optional gridHead, gridTail, middle and footer let Who scored add its sections. `selected` is a Set of player ids. multi = ticks (here / absent); single =
+ * A reusable player picker pop-up (GDA-43; the goal fix sheet uses it too). Fixed title and footer,
+ * only the grid scrolls. The optional gridTail and footer let the goal fix sheet add its Own goal tile and Remove button. `selected` is a Set of player ids. multi = ticks (here / absent); single =
  * one tap picks and finishes. Taps call onToggle(id); the caller keeps the draft.
  */
-function playerPicker({ title, subtitle, players, selected, multi, doneLabel, onToggle, onDone, onCancel, id = "pickerSheet", columns = 3, gridHead = null, gridTail = null, middle = null, footer = null, headAction = null, chosen = null }) {
+function playerPicker({ title, subtitle, players, selected, multi, doneLabel, onToggle, onDone, onCancel, id = "pickerSheet", columns = 3, gridTail = null, footer = null, chosen = null }) {
   const tile = (player) => {
     const on = selected.has(player.id);
     return h(
@@ -1788,9 +1787,8 @@ function playerPicker({ title, subtitle, players, selected, multi, doneLabel, on
     h(
       "div",
       { class: "sheet picker" },
-      h("div", { class: "phead" }, h("h2", {}, title, subtitle ? h("small", { id: "pickerSub" }, subtitle) : null), headAction, h("button", { class: "pkx", id: "pickerX", "aria-label": "Close", onclick: onCancel }, "\u00d7")),
-      h("div", { class: "pgrid" + (columns === 4 ? " cols4" : "") }, gridHead, ...players.map(tile), gridTail),
-      middle,
+      h("div", { class: "phead" }, h("h2", {}, title, subtitle ? h("small", { id: "pickerSub" }, subtitle) : null), h("button", { class: "pkx", id: "pickerX", "aria-label": "Close", onclick: onCancel }, "\u00d7")),
+      h("div", { class: "pgrid" + (columns === 4 ? " cols4" : "") }, ...players.map(tile), gridTail),
       footer ?? (multi ? h("div", { class: "pfoot" }, h("button", { class: "btn pri", id: "pickerDone", onclick: onDone }, doneLabel)) : null)
     )
   );
@@ -2080,6 +2078,18 @@ function clockNode(clock, chip, over = false) {
     : h("b", { id: "clock" }, clock);
 }
 
+/** The inside of the slim score card (`withIds` false for the copy on Who scored?, so ids stay unique) (our logo and name, the score, their name and logo): the in-game card and Who scored?'s Goal list tab. */
+function scoreCardParts(state, game, withIds = true) {
+  const score = scoreOf(game);
+  const team = state.teams.find((t) => t.id === (game.teamId ?? state.currentTeamId));
+  const usName = team?.name ?? "Us";
+  return [
+    h("span", { class: "side l" }, teamLogo(usName, teamLogoOf(state, team)), h("span", { class: "tn" }, usName)),
+    h("span", { class: "mid" }, h("span", { class: "tg", id: withIds ? "scoreUs" : undefined }, String(score.us)), h("span", { class: "dash", "aria-hidden": "true" }, "\u2013"), h("span", { class: "tg", id: withIds ? "scoreThem" : undefined }, String(score.them))),
+    h("span", { class: "side r" }, h("span", { class: "tn" }, game.opposition), teamLogo(game.opposition, clubLogoFor(game.opposition))),
+  ];
+}
+
 /**
  * The top of every half screen (GDA-120), as two rows. Row 1 is the hero band: back arrow, half label (plain text, a fixed 64px slot),
  * the clock (dead centre, never tappable), the chip's 64px slot, next arrow. Row 2 is the white 44px score card: our logo and name on the
@@ -2104,11 +2114,7 @@ function gameHead(state, actions, { label, clock, over = false, chip = null, nex
     }
   }
   const band = h("div", { class: over ? "clk bar hb over" : "clk bar hb" }, back, labelNode, h("div", { class: "ck" }, clockEl), h("div", { class: "cs" }, chip), next);
-  const parts = [
-    h("span", { class: "side l" }, teamLogo(usName, teamLogoOf(state, team)), h("span", { class: "tn" }, usName)),
-    h("span", { class: "mid" }, h("span", { class: "tg", id: "scoreUs" }, String(score.us)), h("span", { class: "dash", "aria-hidden": "true" }, "\u2013"), h("span", { class: "tg", id: "scoreThem" }, String(score.them))),
-    h("span", { class: "side r" }, h("span", { class: "tn" }, game.opposition), teamLogo(game.opposition, clubLogoFor(game.opposition))),
-  ];
+  const parts = scoreCardParts(state, game);
   const card = tapScore && canAddGoal(game)
     ? h("button", { ...scoreFlashProps("scard"), id: "score", "aria-label": `${usName} ${score.us}, ${game.opposition} ${score.them}. Who scored?`, onclick: actions.openGoalDialog }, ...parts)
     : h("div", { ...scoreFlashProps("scard"), id: "score" }, ...parts);
@@ -2152,7 +2158,6 @@ function runningHalf(state, actions, half) {
       bottomBar(state, actions), // empty unless there is an error message
       goalDialog(state, game, actions),
       noteSheet(state, game, actions),
-      potdPicker(state, game, actions), // GDA-175: opened from Game settings; the clock keeps running underneath
       restartMenuSheet(state, actions),
       restartAskSheet(state, actions),
     ],
@@ -2182,41 +2187,76 @@ function halfScreen(state, actions) {
 }
 
 /**
- * "Who scored?" (GDA-90/91): the Who is here picker's tiles in single-pick mode, in single-pick mode,
- * a last tile "Their own goal", an Opposition goal button and a footer with Undo last goal and Cancel.
- * Every action (a goal, Undo last goal, Cancel) closes it.
+ * "Who scored?" (GDA-90/91, GDA-248): a full page over the screen it was opened from (a half, the 2nd half plan or Full Time), so
+ * Back, a goal or Undo last goal simply close it and you are where you were. The Page pattern: hero band, round Back, centred
+ * title. From the score card it has two tabs, "New goal" (always first) and "Goal list" (the slim score and the goals; a tap opens
+ * the goal fix sheet). From Full Time's "Add goal" (`fromFullTime`) it has no tabs and no Undo last goal.
  */
-function goalDialog(state, game, actions) {
+function goalDialog(state, game, actions, fromFullTime = false) {
   if (!state.goalOpen || !(canAddGoal(game) || canCorrectFinished(game))) {
     return null;
   }
+  const onList = !fromFullTime && state.goalDialogTab === "list";
+  const head = h("div", { class: "hdr" }, h("button", { class: "back", id: "goalBack", "aria-label": "Back", onclick: actions.closeGoalDialog }, icon("back")), h("h1", {}, "Who scored?"));
+  const tab = (id, which, text) =>
+    h("button", { type: "button", class: "htab", id, role: "tab", "aria-selected": String(onList === (which === "list")), onclick: () => actions.setGoalDialogTab(which) }, text);
+  const tabs = fromFullTime ? null : h("div", { class: "htabs", role: "tablist" }, tab("tabNewGoal", "new", "New goal"), tab("tabGoalListPage", "list", "Goal list"));
+  return h(
+    "div",
+    { class: "scrim", id: "goalDialog" },
+    h("div", { class: "sheet picker" }, head, tabs, onList ? goalListPane(state, game, actions) : newGamePane(state, game, actions, fromFullTime)),
+    fromFullTime ? null : goalFixSheet(state, game, actions, canEditNotes(game) || canCorrectFinished(game))
+  );
+}
+
+/** Who scored?, New goal tab: the player tiles with Own goal, the Opposition goal button and (from a game in play) Undo last goal. */
+function newGamePane(state, game, actions, fromFullTime) {
   const players = scorerChoices(game, state.players, game.played);
   const undoLine = undoLineOf(game, (id) => state.players.find((p) => p.id === id)?.name);
+  const tile = (player) =>
+    h(
+      "button",
+      { class: "ptile", "data-here": player.id, "aria-label": player.name, onclick: () => actions.chooseScorer(player.id) },
+      h("span", { class: "pav" }, avatar(player)),
+      h("span", { class: "pnm" }, player.name)
+    );
   const ownGoal = h(
     "button",
     { class: "ptile og", id: "ownGoal", onclick: () => actions.chooseScorer(null) },
     h("span", { class: "pav" }, h("span", { class: "av c3" }, "OG")),
     h("span", { class: "pnm" }, "Own goal")
   );
-  return playerPicker({
-    id: "goalDialog",
-    columns: players.length >= 13 ? 4 : 3, // 13 or more players: 4 per row so 15 fit without scrolling (Ben, 2026-11-11)
-    title: "Who scored?",
-    players,
-    selected: new Set(),
-    multi: false,
-    onToggle: actions.chooseScorer,
-    onCancel: actions.closeGoalDialog,
-    // GDA-108: opens the Summary (the clock keeps running); Back there returns to the game with this pop-up closed.
-    headAction: canCorrectFinished(game) ? null : h("button", { class: "pkx txt", id: "openSummary", onclick: actions.openSummary }, "Summary"), // GDA-155: on a finished game you are already on Full Time
-    gridTail: ownGoal,
-    middle: h("div", { class: "gagainst" }, h("button", { class: "btn pri", id: "goalThem", onclick: actions.goalAgainst }, "Opposition goal")),
-    footer: h(
+  return h(
+    "div",
+    { class: "gpane", role: fromFullTime ? undefined : "tabpanel" },
+    h("div", { class: "pgrid" + (players.length >= 13 ? " cols4" : "") }, ...players.map(tile), ownGoal), // 13 or more players: 4 per row so 15 fit without scrolling (Ben, 2026-11-11)
+    h("div", { class: "gagainst" }, h("button", { class: "btn pri", id: "goalThem", onclick: actions.goalAgainst }, "Opposition goal")),
+    fromFullTime
+      ? null
+      : h(
+          "div",
+          { class: "pfoot" },
+          h("button", { class: "btn undo2", id: "undoGoal", disabled: undoLine === null, onclick: actions.undoLastGoal }, "Undo last goal", undoLine ? h("small", { id: "undoLine" }, undoLine) : null)
+        )
+  );
+}
+
+/** Who scored?, Goal list tab: the slim score (not tappable) above the goals, oldest first. A tap on a goal opens the fix sheet. */
+function goalListPane(state, game, actions) {
+  const summary = summaryOf(game, state.players);
+  const canChoose = canEditNotes(game) || canCorrectFinished(game);
+  return h(
+    "div",
+    { class: "gpane", role: "tabpanel" },
+    h("div", { class: "scard", id: "goalListScore" }, ...scoreCardParts(state, game, false)), // no ids: the game screen under this page owns #score, #scoreUs and #scoreThem
+    h(
       "div",
-      { class: "pfoot" },
-      h("button", { class: "btn undo2", id: "undoGoal", disabled: undoLine === null, onclick: actions.undoLastGoal }, "Undo last goal", undoLine ? h("small", { id: "undoLine" }, undoLine) : null)
-    ),
-  });
+      { class: "glist" },
+      summary.goals.length === 0
+        ? h("div", { class: "empty", id: "noGoals" }, "No goals yet")
+        : h("div", { class: "card", id: "timeline" }, ...summary.goals.map((g) => goalRow(g, canChoose, actions, true)))
+    )
+  );
 }
 
 /**
@@ -2490,12 +2530,12 @@ function scorePanel(ourName, ourLogo, theirName, score) {
 }
 
 /**
- * The Summary page (GDA-108, GDA-82): score, goal timeline, coach's notes and Player of the day, in that order.
+ * The Full Time page (GDA-108, GDA-82): score, goal timeline, coach's notes and Player of the day, in that order.
  * Empty sections are hidden, except the Player of the day row while it can still be chosen (it is the way in).
  * `canChoose` is true before End game and save; a finished game shows the page locked (no row if nobody was chosen).
- * Used by the mid-game Summary, the Full Time screen and a finished game opened from Home.
+ * Used by the Full Time screen and a finished game opened from Home.
  */
-function summaryBody(state, game, actions, { canChoose, soFar, editGoals = false }) {
+function summaryBody(state, game, actions, { canChoose, canAdd = false }) {
   const team = state.teams.find((t) => t.id === (game.teamId ?? state.currentTeamId));
   const ourName = team?.name ?? "Our team";
   const summary = summaryOf(game, state.players);
@@ -2506,16 +2546,59 @@ function summaryBody(state, game, actions, { canChoose, soFar, editGoals = false
       ? h("div", { class: "setrow card", id: "potdRow" }, h("span", {}, "Player of the day"), h("span", { class: "ro", id: "potdValue" }, potdPlayer ? h("span", { class: "mini" }, avatar(potdPlayer)) : null, h("b", {}, summary.potd)))
       : null;
   return [
-    soFar ? h("div", { class: "lbl", id: "fullTimeTitle" }, "Score so far") : null,
     scorePanel(ourName, teamLogoOf(state, team), game.opposition, summary.score),
-    summary.goals.length > 0 || editGoals
-      ? h("div", { class: "card", id: "timeline" }, ...summary.goals.map((g) => h(canChoose ? "button" : "div", { class: g.side === US ? "tl" : "tl them", ...(canChoose ? { type: "button", "data-goal": g.id, onclick: () => actions.openGoalFix(g.id) } : {}) }, h("span", { class: "t" }, g.when), h("span", { class: "ball" }, icon("ball")), h("span", { class: g.side === US ? "" : "ro" }, g.who))), editGoals ? h("button", { class: "elink", type: "button", id: "editGoals", onclick: actions.openEditGoals }, "Edit goals") : null)
-      : null,
+    goalsCard(state, game, actions, summary, { canChoose, canAdd }),
     summary.notes.length > 0 ? h("div", { class: "card nt", id: "notesCard" }, ...summary.notes.map((n) => h("div", {}, h("b", {}, n.name), " ", n.text))) : null,
     potdRow,
     setCard(interchangeRow(actions)),
     goalFixSheet(state, game, actions, canChoose),
   ];
+}
+
+/** One row of the Goal list (oldest first; ours left, theirs right and grey). A tap opens the goal fix sheet when `canChoose`. */
+function goalRow(g, canChoose, actions, dashIfNoTime) {
+  return h(
+    canChoose ? "button" : "div",
+    { class: g.side === US ? "tl" : "tl them", ...(canChoose ? { type: "button", "data-goal": g.id, onclick: () => actions.openGoalFix(g.id) } : {}) },
+    h("span", { class: "t" }, g.when === "" && dashIfNoTime ? "\u2013" : g.when), // GDA-245: a goal with no time shows a dash
+    h("span", { class: "ball" }, icon("ball")),
+    h("span", { class: g.side === US ? "" : "ro" }, g.who)
+  );
+}
+
+/**
+ * GDA-245: Full Time's goals card (before and after saving): tabs "Scorers | Goal list", always opening on Scorers (the choice is
+ * not saved). Scorers is read only; Goal list is the chronological list (tap a goal to fix it) with "Add goal" at the bottom.
+ */
+function goalsCard(state, game, actions, summary, { canChoose, canAdd }) {
+  const onList = state.goalsTab === "list";
+  const tab = (id, which, text) =>
+    h("button", { type: "button", class: "htab", id, role: "tab", "aria-selected": String(onList === (which === "list")), onclick: () => actions.setGoalsTab(which) }, text);
+  const noGoals = h("div", { class: "empty", id: "noGoals" }, "No goals yet");
+  const lines = scorersOf(game, (id) => state.players.find((p) => p.id === id)?.name ?? null);
+  const scorerLine = (line) => {
+    const balls = h("span", { class: "sbl" }, ...Array.from({ length: line.count }, () => h("span", { class: "ball" }, icon("ball"))));
+    const times = line.times.length > 0 ? h("span", { class: "stm" }, ...line.times.map((t) => h("span", {}, `${t.half} ${t.minutes.join(" ")}`))) : null;
+    const name = h("span", {}, line.who);
+    // The opposition line mirrors the Goal list: times, balls, then the name (right-aligned, muted).
+    return line.side === US
+      ? h("div", { class: "sc", "data-scorer": line.key }, h("span", { class: "snm" }, name, balls), times)
+      : h("div", { class: "sc them", "data-scorer": line.key }, times, h("span", { class: "snm" }, balls, name));
+  };
+  return h(
+    "div",
+    { class: "card", id: "goalsCard" },
+    h("div", { class: "htabs", role: "tablist" }, tab("tabScorers", "scorers", "Scorers"), tab("tabGoalList", "list", "Goal list")),
+    onList
+      ? h(
+          "div",
+          { id: "timeline", role: "tabpanel" },
+          summary.goals.length === 0 ? noGoals : null,
+          ...summary.goals.map((g) => goalRow(g, canChoose, actions, true)),
+          canAdd ? h("button", { class: "elink", type: "button", id: "addGoal", onclick: actions.openAddGoal }, "Add goal") : null
+        )
+      : h("div", { id: "scorers", role: "tabpanel" }, lines.length === 0 ? noGoals : null, ...lines.map(scorerLine))
+  );
 }
 
 /**
@@ -2574,18 +2657,6 @@ function goalFixSheet(state, game, actions, canChoose) {
   });
 }
 
-/** The mid-game Summary (GDA-108): opened from "Who scored?". Back returns to the game; nothing here changes the game except Player of the day. */
-function summaryScreen(state, actions) {
-  const game = openGame(state);
-  return {
-    nodes: [
-      header("Summary", actions.closeSummary),
-      h("div", { class: "body" }, ...summaryBody(state, game, actions, { canChoose: canEditNotes(game), soFar: true }), problemLine(state.problem)),
-      potdPicker(state, game, actions),
-    ],
-  };
-}
-
 /** GDA-166: the Full Time header: Back at the left, one centred title with the stopwatch before it, the Close game X (if any) at the right. */
 function fullTimeHead(state, actions) {
   const [back, next] = navArrows(state, actions);
@@ -2609,7 +2680,7 @@ function fullTimeScreen(state, actions) {
         "div",
         { class: "body" },
         state.justSaved ? h("p", { class: "hint", id: "gameSaved", role: "status" }, "Game saved") : null, // GDA-186: only straight after saving
-        ...summaryBody(state, game, actions, { canChoose: open ? canEditNotes(game) : corrects, soFar: false, editGoals: corrects }),
+        ...summaryBody(state, game, actions, { canChoose: open ? canEditNotes(game) : corrects, canAdd: open ? canAddGoal(game) : corrects }),
         problemLine(state.problem),
         // GDA-210: the cog (bottom-left) is only on a saved game, where its sheet holds Archive game alone.
         h("div", { class: "endrow" }, canArchiveGame(game) ? settingsButton(actions) : null, open ? h("button", { class: "btn pri", id: "fullTime", onclick: actions.askFullTime }, "End game and save") : h("button", { class: "btn", id: "closeGameBottom", onclick: actions.closeGame }, "Close game"))
@@ -2617,7 +2688,7 @@ function fullTimeScreen(state, actions) {
       gameDetailsSheet(state, game, actions),
       state.fullTimeAsk ? fullTimeSheet(actions) : null,
       open || corrects ? potdPicker(state, game, actions) : null,
-      corrects ? goalDialog(state, game, actions) : null,
+      open || corrects ? goalDialog(state, game, actions, true) : null,
     ],
   };
 }
@@ -3150,7 +3221,6 @@ const SCREENS = {
   half1: halfScreen,
   half2: halfScreen,
   fullTime: fullTimeScreen,
-  summary: summaryScreen,
   interchange: interchangeScreen,
   teamForm: teamFormScreen,
   cannotOpen: cannotOpenScreen,

@@ -94,6 +94,7 @@
   --fs-pill-word: 10px;       /* the small word on the round swap button, kept small so the time can be big (GDA-211 criterion 7) */
   --fs-pill-time: 17px;       /* the time on the round swap button: the one exception to the scale (GDA-211 criterion 7). 17px is the largest that keeps "+10:00" inside the 64px circle (18px pokes out) */
   --fs-body: 16px;
+  --fs-times: 14px;           /* GDA-245: the goal times under a scorer's name on Full Time (muted, regular) */
   --fs-title: 20px;
   --fs-initial-large: 28px;   /* initials on the 80px pitch circles (GDA-162) */
   --fs-big: 32px;

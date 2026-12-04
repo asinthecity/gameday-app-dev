@@ -118,7 +118,9 @@ const state = {
   restartMenu: false, // GDA-214: the long-press sheet (Restart half / Restart game) is open.
   restartAsk: null, // GDA-214: "half" or "game" while that restart's confirm shows.
   rotationOpen: false, // The rotation stepper sheet on the ready and game screens.
-  goalOpen: false, // The "Who scored?" dialog (GDA-90).
+  goalsTab: "scorers", // GDA-245: Full Time's goals card tab; always opens on Scorers (not saved)
+  goalOpen: false, // The "Who scored?" page (GDA-90, GDA-248).
+  goalDialogTab: "new", // GDA-248: which tab of Who scored? is showing ("new" or "list"); it opens on "new" every time. Never saved.
   goalFixId: null, // GDA-94: the goal whose change/remove pop-up is open (from the Summary). Never saved.
   goalRemoveAsk: null, // GDA-94: the goal whose "Remove this goal?" confirm is showing. Never saved.
   interchange: null, // GDA-121: { events } read when Interchange history opens. Never saved.
@@ -131,7 +133,6 @@ const state = {
   historyTab: "results", // GDA-187: the season tabs ("players" or "results"), on Season history and (GDA-185) on Home. Home and Season history both open on Results. Not remembered.
   historySort: { column: "name", descending: false }, // GDA-187: its player table's sort. Not remembered.
   seasonSort: { column: "name", descending: false }, // GDA-48: the season List's sort. GDA-223: kept in memory while the app is open (not saved to the phone).
-  summaryBack: null, // The game screen the mid-game Summary returns to (GDA-108). Never saved.
   noteFor: null, // The player whose hold sheet is open (GDA-81), or null. Never saved.
   noteDraft: null, // What is typed in the note box, until Done (null = not typed yet). Never saved.
   potdSort: { column: "count", descending: false }, // GDA-174: the Player of the day list's sort; opens fewest first, never saved.
@@ -303,6 +304,7 @@ function goTo(screen) {
   state.hereDraft = null;
   state.undo = null;
   state.goalOpen = false;
+  state.goalsTab = "scorers";
   state.goalFixId = null;
   state.goalRemoveAsk = null;
   state.noteFor = null;
@@ -1379,10 +1381,15 @@ const actions = {
   openGoalDialog: tap(() => {
     if (canAddGoal(openGame())) {
       state.goalOpen = true;
+      state.goalDialogTab = "new";
       draw();
     }
   }),
   chooseScorer: tap((playerId) => saveGoal(US, playerId)),
+  setGoalDialogTab: tap((tab) => {
+    state.goalDialogTab = tab === "list" ? "list" : "new";
+    draw();
+  }),
   closeGoalDialog: tap(() => {
     state.goalOpen = false;
     draw();
@@ -1429,12 +1436,6 @@ const actions = {
     const goalId = state.goalRemoveAsk;
     saveGoalFix((game) => goalRemoved(game, goalId));
   }),
-  // GDA-108: the Summary opens from "Who scored?" (which closes); Back returns to the game. Nothing is paused or saved.
-  openSummary: tap(() => {
-    state.summaryBack = state.screen;
-    goTo("summary");
-  }),
-  closeSummary: tap(() => goTo(state.summaryBack ?? "half1")),
   // GDA-121: Interchange history. Reads the saved swaps once when it opens; nothing is saved. Back returns to the screen it came from.
   openInterchange: tap(async () => {
     const id = state.viewId ?? state.gameId;
@@ -1502,12 +1503,17 @@ const actions = {
     state.potdSort = sortAfterTap(state.potdSort, column);
     draw();
   }),
-  // GDA-155: the "Edit goals" link on a finished game's Full Time page opens the same Who scored? pop-up.
-  openEditGoals: tap(() => {
-    if (canCorrectFinished(openGame())) {
+  // GDA-245: "Add goal" on Full Time's Goal list (before or after saving) opens Who scored? (no Undo last goal there).
+  openAddGoal: tap(() => {
+    if (canAddGoal(openGame()) || canCorrectFinished(openGame())) {
       state.goalOpen = true;
+      state.goalDialogTab = "new";
       draw();
     }
+  }),
+  setGoalsTab: tap((tab) => {
+    state.goalsTab = tab === "list" ? "list" : "scorers";
+    draw();
   }),
   sortTally: tap((column) => {
     state.tallySort = sortAfterTap(state.tallySort, column);

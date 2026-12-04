@@ -801,6 +801,10 @@ export function swapMessage(game, squad, now) {
     return null;
   }
   const limit = rotationSecondsOf(game);
+  // GDA-242: nobody on the bench means nobody to swap: no countdown at all.
+  if (benchIds(game, squad).length === 0) {
+    return { phase: "none" };
+  }
   // The bench player who has waited longest sets the time of the next swap.
   const longest = Math.max(0, ...benchIds(game, squad).map((id) => pillWaitSeconds(game, id, now)));
   if (longest >= limit) {

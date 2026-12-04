@@ -2432,6 +2432,10 @@ function drawSwapPill(game, squad, now, timeUp) {
   if (!message) {
     lines = [["TIME", "lg"]];
     look = "timeup";
+  } else if (message.phase === "none") {
+    // GDA-242 (Ben, 2026-12-04): nobody on the bench, so nobody to swap: the pill stays, greyed out, "SWAP" only. No countdown, fill or ring.
+    lines = [["SWAP", "md"]];
+    look = "off";
   } else if (message.phase === "next" || message.phase === "warn") {
     lines = [["SWAP", "sm"], [formatMinSec(message.countdown), "md"]]; // GDA-164: round 64px button, short words
     look = message.phase;

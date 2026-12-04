@@ -372,6 +372,9 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 .pill .pr path { fill: none; }
 .pill.timeup .pr { display: none; }
 .pill.timeup { box-shadow: var(--shadow-fab); }
+/* GDA-242: nobody on the bench: the pill's disabled look (as .btn[disabled]), same size, no ring. Back to normal when someone is on the bench. */
+.pill.off { background: var(--btn); color: var(--btn-off-ink); }
+.pill.off .pr { display: none; }
 .pill.undo { background: var(--btn); box-shadow: var(--ring), var(--shadow-fab); }
 .pill .pu { display: flex; flex-direction: column; align-items: center; font-size: var(--fs-small); font-weight: var(--bold); line-height: var(--s14); } /* GDA-164: round Undo, arrow above the word */
 .pill .pu svg { width: var(--s20); height: var(--s20); }

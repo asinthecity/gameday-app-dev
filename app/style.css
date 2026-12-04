@@ -694,6 +694,17 @@ button.tl.them { text-align: right; }
 .lu.setup .row.fan .nm, .lu.setup .row.fan .sch { visibility: hidden; } /* the season chart's dashes would run together into one line; hidden (not removed) so the row keeps its height */
 .lu.setup .row.fan .slot:not(:first-of-type) .av { padding-left: calc(var(--s44) - var(--step)); }
 
+/* GDA-255: a bench of 8 to 14 in two rows (class "two", with "many" for its compact tag and dots). 7 across at the normal 44px circle, names shown,
+   filled left to right; no overlap, no fan. 7 or fewer on the bench is one row as before. */
+.row.two { justify-content: flex-start; }
+.row.two .slot, .lu.setup .row.two .slot { flex: 0 0 calc(100% / 7); max-width: none; min-width: 0; }
+.lu.setup .row.two { flex-wrap: wrap; justify-content: flex-start; }
+.lu.setup .row.two .slot { padding: 0; } /* the line-up's two rows give back 4px per row so the pitch keeps 348px or more at 393x759 */
+.row.live.many.two { height: auto; min-height: calc(var(--s82) + var(--s18)); --spare: 0px; }
+.row.live.many.two .ci { width: calc(var(--circle-bench-wrap) + var(--s8)); height: calc(var(--circle-bench-wrap) + var(--s8)); }
+.row.live.many.two .av { width: var(--circle-bench-wrap); height: var(--circle-bench-wrap); }
+.lu .row.live.many.two .ci { margin-bottom: calc(var(--dots-hang) + var(--s16)); } /* the compact tag and dots hang 30px under the circle, so each row keeps room for them above the next row's name */
+
 /* GDA-133: the live game. White name plates on the pitch (as the line-up has them, GDA-134), 12px bold; the plate is as tall as the old name line. */
 .lu .pitch .nm.none { background: none; } /* GDA-139: an empty position has no name plate (it keeps its height) */
 /* GDA-164: no plate. Ink text with a slight white glow, same size as the bench names (12px on 5-across and tight rows, as the bench does with 7+ subs). */
@@ -889,6 +900,8 @@ button.tl.them { text-align: right; }
 .welcome p { margin: 0; font-size: var(--fs-body); line-height: 1.4; }
 .wLogo { width: var(--s72); height: var(--s72); border-radius: var(--r-control); display: block; margin-bottom: var(--s24); }
 .wDemo { margin-top: var(--s32); }
+.welcome .fineprint { margin: var(--s16) 0 0; font-size: var(--fs-small); color: var(--ink); } /* GDA-253: the Home Screen line; the "How?" link ends it */
+.welcome .fineprint .elink { display: inline; width: auto; min-height: 0; margin: calc(-1 * var(--s8)) 0; padding: var(--s8) var(--s4); font-size: inherit; line-height: inherit; } /* the padding keeps the tap area, the equal negative margin keeps the line spacing normal */
 .wWho { display: flex; align-items: center; justify-content: center; gap: var(--s8); margin-bottom: var(--s12); }
 .wWho img { display: block; width: var(--s44); height: var(--s44); }
 .wWho img.wCrest { width: var(--s56); height: var(--s56); }
@@ -976,4 +989,5 @@ details.gameSettings[open] #gameSettingsValues > span:first-child { display: non
 .aboutLogo { width: var(--s72); height: var(--s72); border-radius: var(--r-card); }
 .aboutId b { font-size: var(--fs-title); font-weight: var(--bold); }
 #aboutText { margin: 0; line-height: 1.4; }
+.fineprint:empty::before { content: "\00a0"; } /* an empty line still holds its height (GDA-254), so nothing moves when text appears */
 .fineprint { margin: 0 var(--s8); font-size: var(--fs-small); color: var(--muted); text-align: center; }

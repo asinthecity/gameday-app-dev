@@ -2,6 +2,7 @@
 // The file is plain JSON: { type, dbVersion, savedAt, stores: { players: [...], ... } }.
 // Photos and logos are stored as text (a JPEG data address), so they travel as they are, byte for byte.
 
+import { withoutPhoneId } from "./count-rules.js";
 import { isStoredLogo, isStoredPhoto } from "./photo-rules.js";
 
 const BACKUP_TYPE = "gameday-backup";
@@ -18,7 +19,9 @@ export const STORE_NAMES = Object.keys(KEYS);
 
 /** The text of a backup file. `stores` holds every record of every store. */
 export function makeBackup(dbVersion, stores, now = new Date()) {
-  return JSON.stringify({ type: BACKUP_TYPE, dbVersion, savedAt: now.toISOString(), stores });
+  // GDA-256: this phone's anonymous count number never goes into a backup file.
+  const safe = stores.meta ? { ...stores, meta: withoutPhoneId(stores.meta) } : stores;
+  return JSON.stringify({ type: BACKUP_TYPE, dbVersion, savedAt: now.toISOString(), stores: safe });
 }
 
 /** "gameday-backup-2026-11-15.json" (the phone's own date, not UTC). */
@@ -90,5 +93,6 @@ export function parseBackup(text, dbVersion) {
   for (const store of STORE_NAMES) {
     stores[store] = file.stores[store];
   }
+  stores.meta = withoutPhoneId(stores.meta); // GDA-256: a number found in a file is ignored; the phone keeps its own
   return { ok: true, stores };
 }

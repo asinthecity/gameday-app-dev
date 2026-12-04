@@ -4,6 +4,7 @@
 // it only looks at the screen and draws. Which tip is due is decided by tour-rules.js.
 
 import { isDemoTeam, dueTip, TIPS, TIP_COUNT } from "./tour-rules.js";
+import { isInstalled } from "./persistence.js";
 import { openFeedback } from "./feedback.js";
 import { IN_PROGRESS_PHASE, NOT_STARTED, pairsOf, phaseOf } from "./game-rules.js";
 
@@ -279,6 +280,23 @@ window.addEventListener("resize", replace);
 window.addEventListener("scroll", replace, true);
 
 const WELCOME_ID = "welcome";
+
+/** GDA-253: the "How?" pop-up panel (the app's usual scrim + sheet): three short steps for each kind of phone. Closes with Close. */
+function howSheet(el, close) {
+  const sheet = el("div", "sheet");
+  const title = el("h2", "", "Add to your Home Screen");
+  const iphone = el("p", "", "iPhone: tap Share (the square with the arrow), then Add to Home Screen, then Add.");
+  const android = el("p", "", "Android: tap \u22ee, then Add to Home screen or Install app.");
+  const done = el("button", "btn", "Close");
+  done.type = "button";
+  done.id = "welcomeHowClose";
+  done.onclick = close;
+  sheet.append(title, iphone, android, done);
+  const scrim = el("div", "scrim");
+  scrim.id = "welcomeHowSheet";
+  scrim.append(sheet);
+  return scrim;
+}
 /** The first-open welcome (mock-up welcome.html, option A): a full screen over the app, drawn on top. Changes no data. */
 export function drawWelcome(state, actions) {
   document.getElementById(WELCOME_ID)?.remove();
@@ -308,6 +326,17 @@ export function drawWelcome(state, actions) {
   const line = el("p");
   line.append("A Demo team is ready to try things on.", document.createElement("br"), "Tips will point the way.");
   demo.append(who, line);
+  // GDA-253: only in a browser tab. From the Home Screen icon it is already done, so no nagging.
+  // (isInstalled is the same test Data back up uses; it is true only when the app is certainly on the Home Screen.)
+  let homeLine = null;
+  if (!isInstalled()) {
+    homeLine = el("p", "fineprint", "First, add Game Day to your Home Screen so your data stays safe. ");
+    const how = el("button", "elink", "How?");
+    how.type = "button";
+    how.id = "welcomeHow";
+    how.onclick = () => root.append(howSheet(el, () => document.getElementById("welcomeHowSheet")?.remove()));
+    homeLine.append(how);
+  }
   const start = el("button", "btn solid", "Start the tour");
   start.id = "welcomeStart";
   start.onclick = () => actions.startTour();
@@ -317,7 +346,7 @@ export function drawWelcome(state, actions) {
   const buttons = el("div", "wButtons");
   buttons.append(start, explore);
   const main = el("div", "wMain");
-  main.append(picture("icons/icon-180.png", "wLogo"), title, el("p", "", "Manage line-ups, rotations and game time."), demo);
+  main.append(picture("icons/icon-180.png", "wLogo"), title, el("p", "", "Manage line-ups, rotations and game time."), demo, ...(homeLine ? [homeLine] : []));
   root.append(main, buttons);
   document.body.append(root);
 }

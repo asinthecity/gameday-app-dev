@@ -88,6 +88,29 @@ export function canCreateGame(form) {
   return [form.date, form.kickOff, form.opposition].every((detail) => !isBlank(detail)) && VENUE_TAGS.includes(form.venueTag);
 }
 
+/**
+ * GDA-254: the first thing still missing before Create game can be tapped, in screen order, as one short line.
+ * "" when nothing is missing. Follows canCreateGame exactly (a bye needs only the date), so the line and the button always agree.
+ */
+export function missingForCreate(form) {
+  if (canCreateGame(form)) {
+    return "";
+  }
+  if (isBlank(form.date)) {
+    return "Pick the date";
+  }
+  if (isByeName(form.opposition)) {
+    return ""; // unreachable (a bye with a date can be created); kept so a bye never names hidden rows
+  }
+  if (isBlank(form.kickOff)) {
+    return "Add the kick-off time";
+  }
+  if (isBlank(form.opposition)) {
+    return "Add the opposition";
+  }
+  return "Pick Home or Away";
+}
+
 /** What the Home card shows where the venue used to be: "Away \u00b7 Field 3", "Away", or an older game's venue text. */
 export function venueLine(game) {
   return [VENUE_TAGS.includes(game.venueTag) ? game.venueTag : "", cleanText(game.venue)].filter(Boolean).join(" \u00b7 ");

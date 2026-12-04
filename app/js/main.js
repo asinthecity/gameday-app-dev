@@ -2,7 +2,7 @@
 // save it, read the saved data back, then draw. So the screen only ever shows
 // what is really stored.
 
-import { DB_VERSION, openDatabase, readAllStores, replaceAllStores } from "./db.js";
+import { DB_VERSION, getMeta, openDatabase, readAllStores, replaceAllStores } from "./db.js";
 import { seasonKey } from "./season-rules.js";
 import { watchLineUpPresses } from "./drag.js";
 import { sortAfterTap } from "./interchange-rules.js";
@@ -61,7 +61,8 @@ import { loadSeasonEvents, loadGameEvents, addBye, archiveGame, deleteGame, addG
 import { exportCsv, exportFileName, exportRows, EXPORT_FAILED, NOTHING_TO_EXPORT } from "./export-rules.js";
 import { shareFile } from "./share-file.js";
 import { backupFileName, BACKUP_FAILED, makeBackup, parseBackup, RESTORE_BUSY, RESTORE_FAILED } from "./backup-rules.js";
-import { countOnOpen } from "./count-send.js";
+import { countGameFinished, countOnOpen } from "./count-send.js";
+import { COUNT_ID_KEY, withPhoneId } from "./count-rules.js";
 import { placeCount } from "./formation-rules.js";
 import { calcPrefill, calcStart, calcToSave, stepCalc, withBy, withCalcFormation, withRotationCalc } from "./rotation-calc-rules.js";
 import { askToKeepDataOnce } from "./persistence.js";
@@ -1580,14 +1581,22 @@ const actions = {
   fullTime: tap(async () => {
     state.fullTimeAsk = false;
     const gameId = state.gameId;
+    const gameBefore = state.games.find((game) => game.id === gameId);
+    const wasFinished = gameBefore?.state === FINISHED;
+    let saved = false;
     // GDA-186: on success stay on Full Time, now showing the finished game as when opened from Home, plus the "Game saved" line.
     await saveThenGoTo(async () => {
       await fullTime(db, gameId);
+      saved = true;
       await refreshRememberedLists(); // the team and field just added are on New game's lists without a reload
     }, "fullTime", FULL_TIME_PROBLEM, () => {
       state.viewId = gameId;
       state.justSaved = true;
     });
+    // GDA-256: only after the save worked, and outside it, so counting can never fail or slow the save. Does nothing without a site code.
+    if (saved) {
+      countGameFinished(db, self.GAMEDAY_CONFIG, gameBefore, currentTeam(), wasFinished);
+    }
   }),
   // ---- Export to spreadsheet (GDA-189) ----
   // One CSV of every team's finished games. Read-only: nothing stored changes.
@@ -2045,7 +2054,9 @@ async function restoreFrom(file) {
       return;
     }
     // GDA-212: a restored phone shows exactly what the backup holds, plus the "tour shown" flag, so it never gets a Demo team or tips.
-    await replaceAllStores(db, { ...parsed.stores, meta: metaWithFlag(parsed.stores.meta) });
+    // GDA-256: the phone keeps its own anonymous count number across a restore (a number in the file was already dropped).
+    const ownPhoneId = await getMeta(db, COUNT_ID_KEY);
+    await replaceAllStores(db, { ...parsed.stores, meta: withPhoneId(metaWithFlag(parsed.stores.meta), ownPhoneId) });
     await loadEverything();
     state.welcomeOpen = false; // a restored phone never shows the welcome
     goTo("home");

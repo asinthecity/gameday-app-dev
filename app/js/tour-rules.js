@@ -118,12 +118,12 @@ export const TIPS = [
   { n: 3, text: "Or tap the Sample FC game to set its line-up." },
   { n: 4, text: "Drag players between the positions to set your starting line-up.", animated: true },
   { n: 5, text: "The bars show where each player has played so far this season." },
-  { n: 6, text: "Tap a player to see their detailed season history." },
+  { n: 6, text: "Tap a player to see how much they have played this season." },
   { n: 7, text: "In a game, drag a bench player onto a pitch player to plan a swap.", animated: true },
   { n: 8, text: "Drag another bench player on to plan several swaps at once.", animated: true },
   { n: 9, text: "Tap Swap when you\u2019re ready; all planned swaps happen together." },
   { n: 10, text: "Tap the score to log a goal. Tap a player for notes and Player of the day." },
-  { n: 11, text: "At Full Time, check the summary, then tap End game and save." },
+  { n: 11, text: "At Full Time, check the goals, then tap End game and save." },
   { n: 12, text: "This is a passion project. All feedback is appreciated to make the app better.", feedback: true }, // GDA-216: also has a Send feedback button
 ];
 export const TIP_COUNT = TIPS.length;

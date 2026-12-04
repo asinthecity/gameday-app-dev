@@ -6,7 +6,7 @@ import { getMeta, setMeta } from "./db.js";
 import { shouldAskToKeepData } from "./storage-rules.js";
 
 /** True when running from the Home Screen icon. Looks at how the app is running, never at the browser ID text. */
-function isInstalled() {
+export function isInstalled() {
   return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 }
 

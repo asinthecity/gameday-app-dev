@@ -5,8 +5,9 @@
 // containing < or & just shows as typed.
 
 import { trimmedLine } from "./drag.js";
-import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, formatMinSec, canCreateGame, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, scorersOf, goalFixOf } from "./game-rules.js";
+import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, formatMinSec, canCreateGame, missingForCreate, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, scorersOf, goalFixOf } from "./game-rules.js";
 import { LIMITS, atLimit, byLineOffered, byLineOn, byLineResults, calcResult, calcSums, formationOptions, lengthText, swapLine, TURNS } from "./rotation-calc-rules.js";
+import { isInstalled } from "./persistence.js";
 import { COUNT_NOTE, siteCode } from "./count-rules.js";
 import { TALLY_COLUMNS, interchangeRows, sortTally, tallyRows } from "./interchange-rules.js";
 import { LIST_COLUMNS, LIST_CAPTION, listRows } from "./season-list-rules.js";
@@ -182,7 +183,14 @@ export function setPhotos(photos) {
 }
 
 const ABOUT_TEXT = "Game Day makes coaching kids' community sport easier. We want every child to get involved and fall in love with the game. It's a passion project. All feedback is welcome.";
-const PRIVACY_NOTE = "All your Game Day data stays in the app. It doesn't go anywhere else. Your teams, games, names and photos all stay here. Until you choose to back up or export it.";
+// GDA-256: game data never leaves the phone; the only thing sent (on the real copy) is the anonymous count described on About.
+const PRIVACY_NOTE = "All your Game Day data stays in the app. Your teams, games, names and photos never go anywhere else, until you choose to back up or export them.";
+/** GDA-253: the intro of Data back up ends with the reminder; "add to Home Screen" only while the app is not on the Home Screen. */
+const BACKUP_REMINDER = "Back up now and then.";
+const HOME_SCREEN_REMINDER = "Add the app to your Home Screen first.";
+function backupIntro() {
+  return `${PRIVACY_NOTE} ${isInstalled() ? "" : HOME_SCREEN_REMINDER + " "}${BACKUP_REMINDER}`;
+}
 
 function updateCard(notice, actions) {
   if (!notice.show) {
@@ -570,7 +578,7 @@ function backupScreen(state, actions) {
       h(
         "div",
         { class: "body" },
-        h("p", { class: "fineprint", id: "privacyNote" }, PRIVACY_NOTE), // Ben, Gate R: the privacy line is the intro of Data back up
+        h("p", { class: "fineprint", id: "privacyNote" }, backupIntro()), // Ben, Gate R: the privacy line is the intro of Data back up
         problemLine(state.problem),
         setCard(
           action("exportData", "Export to spreadsheet", "A table of every team's finished games, to open in a spreadsheet. It cannot be restored.", "Export", actions.exportData),
@@ -594,7 +602,8 @@ function aboutScreen(state, actions) {
         h("div", { class: "aboutId" }, h("img", { class: "aboutLogo", src: "icons/icon-180.png", alt: "Game Day logo", draggable: false }), h("b", {}, "Game Day")),
         h("div", { class: "card" }, h("p", { id: "aboutText" }, ABOUT_TEXT)),
         updateCard(state.updateNotice, actions),
-        setCard(h("div", { class: "setrow", id: "aboutVersion" }, `Version ${self.GAMEDAY_VERSION}`)),
+        setCard(h("div", { class: "setrow", id: "aboutVersion" }, `Version ${self.GAMEDAY_RELEASE}`)),
+        h("p", { class: "fineprint", id: "aboutBuild" }, `Build ${self.GAMEDAY_VERSION}`), // GDA-257: the counting build number, small and muted
         h("button", { class: "btn sendFeedback", id: "sendFeedback", onclick: actions.sendFeedback }, "Send feedback"), // GDA-216
         // GDA-222: only when this copy counts (it has a site code), so the line never describes something that is not happening.
         siteCode(self.GAMEDAY_CONFIG) ? h("p", { class: "fineprint countNote" }, COUNT_NOTE) : null
@@ -960,9 +969,12 @@ function createGameScreen(state, actions) {
   const form = state.form;
   const make = h(
     "button",
-    { class: "btn pri", id: "make", disabled: !canCreateGame(form), onclick: actions.makeGame },
+    { class: "btn pri", id: "make", disabled: !canCreateGame(form), "aria-describedby": "makeMissing", onclick: actions.makeGame },
     "Create game"
   );
+  // GDA-254: one plain line under the button naming the first missing thing. It always takes its line of space (empty when
+  // nothing is missing), so showing or hiding it never moves Create game. Not red: nothing is wrong yet.
+  const missingLine = h("p", { class: "fineprint", id: "makeMissing" }, missingForCreate(form));
   // GDA-219: with Bye picked only the date and Opposition rows stay; the button reads "Add bye". Everything else is only hidden, so
   // picking a real team again brings it back as it was.
   const syncBye = () => {
@@ -983,6 +995,7 @@ function createGameScreen(state, actions) {
   };
   const onChange = () => {
     make.disabled = !canCreateGame(form);
+    missingLine.textContent = missingForCreate(form);
     syncNext();
     syncBye();
   };
@@ -1050,6 +1063,7 @@ function createGameScreen(state, actions) {
         ),
         rotNoteEl,
         make,
+        missingLine,
         problemLine(state.problem)
       ),
     ],
@@ -1494,7 +1508,18 @@ const CIRCLE_SIZES = {
   get large() { return circleSize("--circle-large", 80); },
   get bench() { return circleSize("--circle-bench", 44); },
   get benchMany() { return circleSize("--circle-bench-many", 36); },
+  get benchWrap() { return circleSize("--circle-bench-wrap", 44); },
 };
+/**
+ * GDA-255: a bench of 8 to 14 is drawn 7 across in two rows (7 or fewer stays one row, as before) of full-size (44px) circles with names, class "two".
+ * Only where the pitch stays at least 348px tall (Ben): the screen must be at least the height in the token `--bench-two-min-height-<where>`
+ * (tokens.css, measured). Shorter screens keep the older one-row look (smaller circles, or the overlapping fan). More than 14: not designed for, also the older look.
+ */
+function benchInTwoRows(count, where) {
+  if (count < 8 || count > 14) return false;
+  const need = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(`--bench-two-min-height-${where}`));
+  return Number.isFinite(need) && window.innerHeight >= need;
+}
 function ringCircles(dims, arcs, className, firstSlot = 0) {
   const { size, weight } = dims;
   let out = "";
@@ -1548,7 +1573,7 @@ function emptySlot(place, canMove, state) {
 
 function lineUpRow(title, rowClass, players, state, canMove, benchTimers = false, zone = null) {
   // Circle size and ring weight (GDA-85): a crowded live bench has smaller circles and thinner rings.
-  const dims = { size: rowClass.includes("many") ? CIRCLE_SIZES.benchMany : CIRCLE_SIZES.bench, weight: RING_WEIGHT };
+  const dims = { size: rowClass.includes("two") ? CIRCLE_SIZES.benchWrap : rowClass.includes("many") ? CIRCLE_SIZES.benchMany : CIRCLE_SIZES.bench, weight: RING_WEIGHT };
   const slots = players.map((player) => playerSlot(player, state, canMove, false, benchTimers, false, dims));
   // An empty BENCH row keeps its normal height (Ben, 2026-11-14): one invisible stand-in slot, built like a real one,
   // so the row measures the same with or without players. It carries no player id, so it can't be dragged or tapped.
@@ -1597,14 +1622,16 @@ function pitchAndBench(view, state, canMove, crowded, live = false, benchZone = 
   );
   if (live) {
     // Game under way: bench circles carry timers. The row stays when nobody is on the bench, so nothing moves (Ben, 2026-11-14).
-    const rowClass = view.bench.length > 6 ? "row live many" : view.bench.length > 4 ? "row live snug" : "row live";
+    const rowClass = benchInTwoRows(view.bench.length, "game") ? "row live many two" : view.bench.length > 6 ? "row live many" : view.bench.length > 4 ? "row live snug" : "row live";
     return [pitch, lineUpRow("BENCH", rowClass, view.bench, state, canMove, true)];
   }
   // GDA-107: the 2nd Half plan at half time carries the bench ring and tag, so its bench row is drawn the way the live one is.
   const atHalfTime = screenHalf(state.screen) === 2 && planFigures(game, 0) !== null;
   // GDA-217: the 1st half's line-up before kick-off, 9 or more on the bench: one row, the discs overlap (leftmost on top). See "fan" in style.css.
-  const fanned = benchZone && view.bench.length >= 9 ? "row many fan" : null;
-  const benchClass = fanned ? fanned : atHalfTime ? (view.bench.length > 6 ? "row live many" : view.bench.length > 4 ? "row live snug" : "row live") : view.bench.length > 6 ? "row many" : "row"; // GDA-134: 7 or more subs share one row
+  // GDA-255: a bench of 8 to 14 uses two rows where the pitch keeps its height; the fan below is now only the fallback on short screens.
+  const twoRows = benchInTwoRows(view.bench.length, atHalfTime ? "game" : "lineup");
+  const fanned = !twoRows && benchZone && view.bench.length >= 9 ? "row many fan" : null;
+  const benchClass = twoRows ? (atHalfTime ? "row live many two" : "row many two") : fanned ? fanned : atHalfTime ? (view.bench.length > 6 ? "row live many" : view.bench.length > 4 ? "row live snug" : "row live") : view.bench.length > 6 ? "row many" : "row"; // GDA-134: 7 or more subs share one row
   const bench = lineUpRow("BENCH", benchClass, view.bench, state, canMove, false, benchZone ? "bench" : null);
   if (fanned) {
     bench.style.setProperty("--n", String(view.bench.length));

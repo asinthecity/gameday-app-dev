@@ -87,6 +87,9 @@
   --circle-pitch-tight: 52px;  /* on the pitch, 5 rows or more */
   --circle-large: 80px;        /* on the pitch, 3 rows or fewer (GDA-162) */
   --circle-bench: 46px;        /* live bench, up to 6 subs */
+  --circle-bench-wrap: 44px;   /* bench of 8 to 14 in two rows (GDA-255): the normal circle, 7 across (ring box 52px) */
+  --bench-two-min-height-game: 704px;    /* GDA-255: shortest screen on which the game's two-row bench still leaves the pitch 348px (screens.js reads it; measured: pitch = screen height minus 356px (game) or 404px (line-up)) */
+  --bench-two-min-height-lineup: 752px;  /* the same for the line-up screens */
   --circle-bench-many: 36px;   /* live bench, 7 or more subs (they share one row): picture 36px, ring box 44px (GDA-133) */
 
   /* Type (GDA-211, 12-fpl-style 9a): 12 captions, 16 everything incl. all button words, 20 bold titles, 32 bold figures, 40 bold clock, 72 bold Full Time score; 28 pitch initials. Two weights. */

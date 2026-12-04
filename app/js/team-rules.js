@@ -163,7 +163,6 @@ export function newGameFormFor(team) {
   form.formation = defaults.formation;
   form.carryRotationOrder = defaults.carryRotationOrder;
   form.carryBenchTime = defaults.carryBenchTime;
-  form.showSeasonChart = defaults.showSeasonChart; // GDA-177: the new game copies the team's defaults (no row on the form)
   form.showRotationCounts = defaults.showRotationCounts;
   form.startFromLast = defaults.startFromLast; // GDA-231
   form.rotationMinutes = defaults.rotationMinutes;

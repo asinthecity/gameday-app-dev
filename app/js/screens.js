@@ -212,7 +212,7 @@ function gameRow(game, actions) {
   );
 }
 
-/** "Archive v Eagles?" with one confirm (GDA-185: asked from the finished game's Settings sheet, so it shows there). */
+/** "Archive v Eagles?" with one confirm (asked from Full Time or a bye row on Home). */
 function archiveSheet(state, actions) {
   const game = state.games.find((g) => g.id === state.archiveId);
   if (!game) {
@@ -225,7 +225,7 @@ function archiveSheet(state, actions) {
       "div",
       { class: "sheet" },
       h("h2", {}, isBye(game) ? "Archive Bye?" : `Archive v ${game.opposition}?`),
-      isBye(game) ? null : h("p", { class: "archiveNote" }, "It will no longer count in the season figures, Season history or the export. It stays saved on this phone."),
+      isBye(game) ? null : h("p", { class: "archiveNote" }, "It will no longer count in the season figures or the export. It stays saved on this phone."),
       h("button", { class: "btn pri", id: "confirmArchive", onclick: actions.confirmArchive }, "Archive"),
       h("button", { class: "btn", id: "cancelArchive", onclick: actions.cancelArchive }, "Cancel")
     )
@@ -366,7 +366,7 @@ function teamFormScreen(state, actions) {
           formationBox({ size: () => Number(form.values.size), shown: defaults.formation, disabled: false, onValid: (formation) => { defaults.formation = formation; } })
         ),
         carryOverSwitches(defaults, false, { toggleCarryOver: (which) => { defaults[which] = !defaults[which]; } }),
-        // GDA-177: what is drawn on the pitch; each game can still change its own in Game settings.
+        // GDA-177: what is drawn on the pitch; the Rotation counts switch can still be changed per game on Game details.
         setCard(
           displaySwitch("showSeasonChart", "Season chart on line-up", defaults.showSeasonChart, () => { defaults.showSeasonChart = !defaults.showSeasonChart; }),
           displaySwitch("showRotationCounts", "Rotation counts", defaults.showRotationCounts, () => { defaults.showRotationCounts = !defaults.showRotationCounts; })
@@ -524,14 +524,14 @@ function homeScreen(state, actions) {
         h("button", { class: "mi teamSettings", onclick: actions.openTeamSettings }, "Team settings"),
         // With no players, "+ Add players" on Home does the job, so the Squad item waits until there is a squad.
         hasPlayers ? h("button", { class: "mi squadItem", onclick: actions.openSquad }, `Squad (${state.players.length})`) : null,
-        h("button", { class: "mi historyItem", onclick: actions.openHistory }, "Season history"), // GDA-187
         h("button", { class: "mi oppItem", onclick: actions.openOppositionTeams }, "Opposition teams"), // GDA-168: the current team's remembered opposition (a Team item)
         h("div", { class: "mhd" }, "App"),
         h("button", { class: "mi clubsItem", onclick: actions.openClubs }, "Clubs"), // GDA-220: clubs, shared by all our teams
         h("button", { class: "mi appTour", onclick: actions.appTour }, "App tour"), // GDA-212
         h("button", { class: "mi backupItem", onclick: actions.openDataBackup }, "Data back up"), // GDA-244: Export, Back up and Restore live on this page
+        // GDA-252: the same dot as on the menu button sits at the right end of the About row, after "Update ready".
         // GDA-244: About holds the version, feedback and the update. "Update ready" (and the dot on ☰) shows only while an update waits.
-        h("button", { class: "mi aboutItem", onclick: actions.openAbout }, h("span", {}, "About"), state.updateNotice.show ? h("span", { class: "upReady" }, "Update ready") : null)
+        h("button", { class: "mi aboutItem", onclick: actions.openAbout }, h("span", {}, "About"), state.updateNotice.show ? h("span", { class: "upReady" }, "Update ready", h("span", { class: "notifDot inline", "aria-hidden": "true" })) : null)
       )
     )
   );
@@ -1002,7 +1002,7 @@ function createGameScreen(state, actions) {
   const settingsEl = h(
             "details",
             { class: "gameSettings", id: "gameSettings", open: !!state.gameSettingsOpen, ontoggle: (event) => { state.gameSettingsOpen = event.target.open; } },
-            h("summary", { class: "setrow" }, h("span", {}, "Game settings"), summary),
+            h("summary", { class: "setrow" }, h("span", {}, "Line-up options"), summary),
             // GDA-127: the first game's shape, starting from the team's last-used one; never read-only here.
             formationBox({ size: form.playersPerSide, shown: form.formation, disabled: false, onValid: (formation) => { form.formation = formation; showSummary(); } }),
             // GDA-22: the half length is the team's, fixed for this game. Shown so it is not a surprise.
@@ -1378,6 +1378,7 @@ function newGameScreen(state, actions) {
         "div",
         { class: "body" },
         setCard(
+          hereRow(state, game, actions), // GDA-251: once the game has kicked off, "Who is here" is the first row (null before kick-off)
           // GDA-199: editable until Full Time, read-only after.
           ...(finished
             ? [
@@ -1404,9 +1405,7 @@ function newGameScreen(state, actions) {
             : h("div", { class: "setrow" }, h("span", {}, "Rotation length"), rotationPicker(clampRotation(game.rotationMinutes ?? 6, halfOf(game)), snappedSeconds(game.rotationExtraSeconds, clampRotation(game.rotationMinutes ?? 6, halfOf(game)), halfOf(game)), halfOf(game), actions.setRotation)),
           finished ? null : calcRow(() => actions.openRotCalc("newGame")), // GDA-159: until Full Time
           formationRow(game, actions),
-          hereRow(state, game, actions),
-          // GDA-177: only the row that matters now: the season chart before kick-off, the rotation counts from kick-off until saved.
-          game.state === NOT_STARTED ? displaySwitch("showSeasonChart", "Season chart on line-up", showsSeasonChart(game, currentTeamOf(state)), () => actions.setDisplayChoice("showSeasonChart")) : null,
+          // GDA-177 / GDA-251: the rotation counts from kick-off until saved. (The season chart is the team's setting only.)
           canEditNotes(game) ? displaySwitch("showRotationCounts", "Rotation counts", showsRotationCounts(game, currentTeamOf(state)), () => actions.setDisplayChoice("showRotationCounts")) : null
         ),
         carryOverSwitches(carryValuesOf(game), !canChangeCarryOver(game), actions),
@@ -1751,14 +1750,6 @@ function formationBox({ size, shown, disabled, onValid }) {
 }
 
 /**
- * Settings (GDA-64, GDA-120): a round 56px button that opens the Game details sheet. On a pitch it sits 8px in from the bottom-left
- * corner, mirroring the swap pill; at Full Time it sits left of "End game and save" (see fullTimeScreen).
- */
-function settingsButton(actions) {
-  return h("button", { class: "cog corner", id: "cog", "aria-label": "Settings", onclick: actions.openRotation }, icon("settings"));
-}
-
-/**
  * Who is here (GDA-43): one row in the Game details sheet, "Who is here - N of M", that opens the
  * player picker. Only while the game is running (before kick-off the line-up screen does this).
  */
@@ -1942,30 +1933,6 @@ function carryOverSwitches(values, locked, actions) {
 }
 function carryValuesOf(game) {
   return { carryRotationOrder: carriesRotationOrder(game), carryBenchTime: carriesBenchTime(game) };
-}
-
-/**
- * The Game settings sheet (GDA-210): now only on a saved game's Full Time screen, opened from the cog, and holding one
- * button, Archive game. Everything else moved to the game details page (newGameScreen). Drawn only while open; its
- * confirm replaces it and Cancel brings it back.
- */
-function gameDetailsSheet(state, game, actions) {
-  if (!state.rotationOpen) {
-    return null;
-  }
-  if (state.archiveId) {
-    return archiveSheet(state, actions);
-  }
-  return h(
-    "div",
-    { class: "scrim", id: "rotSheet" },
-    h(
-      "div",
-      { class: "sheet" },
-      sheetHead("Game settings", actions.closeRotation, "rotX"),
-      canArchiveGame(game) ? h("button", { class: "btn", id: "archiveGame", onclick: () => actions.askArchive(game.id) }, "Archive game") : null
-    )
-  );
 }
 
 /**
@@ -2692,10 +2659,11 @@ function fullTimeScreen(state, actions) {
         state.justSaved ? h("p", { class: "hint", id: "gameSaved", role: "status" }, "Game saved") : null, // GDA-186: only straight after saving
         ...summaryBody(state, game, actions, { canChoose: open ? canEditNotes(game) : corrects, canAdd: open ? canAddGoal(game) : corrects }),
         problemLine(state.problem),
-        // GDA-210: the cog (bottom-left) is only on a saved game, where its sheet holds Archive game alone.
-        h("div", { class: "endrow" }, canArchiveGame(game) ? settingsButton(actions) : null, open ? h("button", { class: "btn pri", id: "fullTime", onclick: actions.askFullTime }, "End game and save") : h("button", { class: "btn", id: "closeGameBottom", onclick: actions.closeGame }, "Close game"))
+        h("div", { class: "endrow" }, open ? h("button", { class: "btn pri", id: "fullTime", onclick: actions.askFullTime }, "End game and save") : h("button", { class: "btn", id: "closeGameBottom", onclick: actions.closeGame }, "Close game")),
+        // GDA-251: Archive game is a Destructive entry (red text, last, gap above), only where canArchiveGame allows.
+        canArchiveGame(game) ? h("button", { class: "btn redtext gapbig", id: "archiveGame", onclick: () => actions.askArchive(game.id) }, "Archive game") : null
       ),
-      gameDetailsSheet(state, game, actions),
+      state.archiveId ? archiveSheet(state, actions) : null,
       state.fullTimeAsk ? fullTimeSheet(actions) : null,
       open || corrects ? potdPicker(state, game, actions) : null,
       open || corrects ? goalDialog(state, game, actions, true) : null,
@@ -3007,40 +2975,6 @@ const HISTORY_HEADINGS = { name: "Player", played: "Played", goals: "Goals", pot
 const RESULT_WORDS = { W: "Won", D: "Drawn", L: "Lost" };
 
 /**
- * Season history (GDA-187): the team's season on one page. Read-only. A summary card, then one card with two tabs:
- * Players (a sortable table, a row opens the player's profile) and Results (every counted game, newest first).
- * All figures come from the existing season rules plus history-rules.js, so they count the same games as the profile.
- */
-function historyScreen(state, actions) {
-  const record = teamRecord(state.games);
-  const figure = (value, label, id) => h("div", { class: "hfig" }, h("b", { id }, String(value)), h("span", {}, label));
-  const summary = h(
-    "div",
-    { class: "card hcard", id: "historySummary" },
-    h("h2", {}, "Team"),
-    h("div", { class: "hsum" }, figure(record.played, "Played", "hPlayed"), figure(record.won, "Won", "hWon"), figure(record.drawn, "Drawn", "hDrawn"), figure(record.lost, "Lost", "hLost")),
-    h("div", { class: "hsum three" }, figure(record.goalsFor, "Goals for", "hFor"), figure(record.goalsAgainst, "Goals against", "hAgainst"), figure(goalDifferenceText(record.goalDifference), "Goal difference", "hDiff"))
-  );
-  return {
-    nodes: [
-      header("Season history", actions.goHome),
-      h(
-        "div",
-        { class: "body" },
-        summary,
-        h(
-          "div",
-          { class: "card hcard" },
-          ...seasonTabs(state, actions)
-        )
-      ),
-      noteSheet(state, null, actions), // a row's profile (no game open: figures only)
-      state.archiveId ? archiveSheet(state, actions) : null, // GDA-219: a bye row's Archive confirm
-    ].filter(Boolean),
-  };
-}
-
-/**
  * The Results / Players tabs and the open tab's content (GDA-185). ONE implementation, used by Home and the Season history
  * page, so the rows, shades, tab order (Results first) and Players table are identical on both.
  */
@@ -3204,7 +3138,6 @@ function cropScreen(state, actions) {
 const SCREENS = {
   home: homeScreen,
   squad: squadScreen,
-  history: historyScreen,
   clubs: clubsScreen,
   backup: backupScreen,
   about: aboutScreen,

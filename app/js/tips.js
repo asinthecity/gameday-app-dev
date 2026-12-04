@@ -49,7 +49,7 @@ function targetsFor(n, state) {
   switch (n) {
     case 1: {
       if (state.topMenuOpen) {
-        const rows = ["#screen .topMenu .teamSettings", "#screen .topMenu .squadItem", "#screen .topMenu .historyItem"].map(first).filter(Boolean);
+        const rows = ["#screen .topMenu .teamSettings", "#screen .topMenu .squadItem"].map(first).filter(Boolean);
         return rows.length ? { ring: rows, atBottom: true } : null;
       }
       return one(first("#screen .topMenuBtn"));

@@ -58,7 +58,7 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 }
 /* Buttons (GDA-99, FPL style GDA-130): standard (the plain .btn above: lilac pill), primary (cyan-to-violet gradient, dark text),
    solid primary (dark purple, white text: Send now, Opposition goal), danger, disabled. A press makes the fill slightly darker. */
-.btn:active, .back:active, .cog:active, .ic:active { filter: brightness(.92); }
+.btn:active, .back:active, .ic:active { filter: brightness(.92); }
 .btn.pri { min-height: var(--main-h); background: var(--go); background-origin: border-box; border-color: transparent; color: var(--ink); font-weight: var(--bold); } /* GDA-211: bold only on the one main action */
 .btn.del { background: var(--danger); border-color: var(--danger); color: var(--card); font-weight: var(--bold); } /* the confirm is the sheet's one main action */
 .btn[disabled] { background: var(--btn); border-color: transparent; color: var(--btn-off-ink); opacity: 1; cursor: default; filter: none; }
@@ -323,9 +323,7 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 .row.live.many .ci.dotted .dots { bottom: auto; top: calc(100% + var(--s10)); }
 
 /* Rotation chip, stepper and sheet (GDA-32) */
-.cog { flex: none; width: var(--s48); height: var(--s48); margin-left: var(--s8); padding: 0; border: 0; border-radius: var(--r-control); background: var(--btn); color: var(--ink); line-height: 1; display: flex; align-items: center; justify-content: center; }
-.cog svg, .ic svg { width: var(--s24); height: var(--s24); }
-.hdr .cog { margin-left: 0; }
+.ic svg { width: var(--s24); height: var(--s24); }
 /* Settings in the bottom row of the game screen (GDA-75). */
 /* GDA-86: carry-over switches: a plain settings list around native switch inputs */
 .swlist { display: flex; flex-direction: column; gap: var(--s6); }
@@ -705,7 +703,6 @@ button.tl.them { text-align: right; }
 
 /* GDA-120: Settings is a round 56px button. On a pitch it is 8px in from the bottom-left corner, mirroring the swap pill (same ring, same layer).
    At Full Time it sits left of "End game and save" in a row (.endrow). */
-.cog.corner { width: var(--s56); height: var(--s56); margin-left: 0; border-radius: var(--r-round); }
 .endrow { display: flex; align-items: center; gap: var(--s8); }
 .endrow .btn { flex: 1; min-width: 0; }
 /* The row under the pitch holds only an error message; with nothing in it it takes no room. */
@@ -961,7 +958,9 @@ details.gameSettings[open] #gameSettingsValues > span:first-child { display: non
 .topMenuBtn { position: relative; }
 .notifDot { position: absolute; top: var(--s4); right: var(--s4); width: var(--s10); height: var(--s10); box-sizing: content-box; margin: calc(-1 * var(--s2)); border: var(--s2) solid var(--card); border-radius: var(--r-round); background: var(--tag-off); }
 .mi.aboutItem { display: flex; align-items: center; justify-content: space-between; gap: var(--s12); }
-.upReady { font-size: var(--fs-small); color: var(--muted); }
+.upReady { display: inline-flex; align-items: center; gap: var(--s8); font-size: var(--fs-small); color: var(--muted); }
+/* GDA-252: the same dot placed in the About row (inline, no ring, same 10px and colour). */
+.notifDot.inline { position: static; margin: 0; border: 0; box-sizing: border-box; flex: none; }
 /* GDA-244: Data back up rows: label with a one-line explanation under it; Restore sits in its own card, a little lower (destructive pattern). */
 .actRow { flex-wrap: nowrap; gap: var(--s12); padding: var(--s8) var(--s16); } /* GDA-244: title + explanation left, Row button right */
 .actRow .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s2); }

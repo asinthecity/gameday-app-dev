@@ -118,7 +118,6 @@ const state = {
   hereDraft: null, // GDA-43: the Who is here picker's unsaved draft (a Set of player ids), or null when closed.
   restartMenu: false, // GDA-214: the long-press sheet (Restart half / Restart game) is open.
   restartAsk: null, // GDA-214: "half" or "game" while that restart's confirm shows.
-  rotationOpen: false, // The rotation stepper sheet on the ready and game screens.
   goalsTab: "scorers", // GDA-245: Full Time's goals card tab; always opens on Scorers (not saved)
   goalOpen: false, // The "Who scored?" page (GDA-90, GDA-248).
   goalDialogTab: "new", // GDA-248: which tab of Who scored? is showing ("new" or "list"); it opens on "new" every time. Never saved.
@@ -323,7 +322,6 @@ function goTo(screen) {
   state.problem = "";
   state.showRemoveWarning = false;
   state.pictureAsk = null;
-  state.rotationOpen = false;
   state.restartMenu = false;
   state.restartAsk = null;
   state.hereDraft = null;
@@ -851,18 +849,6 @@ const actions = {
     goTo("squad");
   }),
   backToSquad: tap(() => goTo("squad")),
-  // GDA-187: Season history. Read-only: nothing here is saved. The minutes are worked out from the season's events.
-  openHistory: tap(async () => {
-    try {
-      state.seasonEvents = await loadSeasonEvents(db);
-    } catch (error) {
-      console.warn("Could not read the season's events", error);
-      state.seasonEvents = {}; // no events: minutes show dashes
-    }
-    state.historyTab = "results"; // GDA-185: Results first, same as Home
-    state.historySort = { column: "name", descending: false };
-    goTo("history");
-  }),
   // GDA-244: ☰ > Data back up and ☰ > About (the rows moved off the menu; their actions are unchanged).
   openDataBackup: tap(() => goTo("backup")),
   openAbout: tap(() => goTo("about")),
@@ -1239,10 +1225,6 @@ const actions = {
       goTo(to);
     }
   }),
-  openRotation: tap(() => {
-    state.rotationOpen = true;
-    draw();
-  }),
   // GDA-106: a new minutes or seconds choice is saved at once (NFR-2). The clock and timers keep running underneath.
   setRotation: (minutes, extraSeconds) => {
     const id = state.gameId;
@@ -1273,13 +1255,13 @@ const actions = {
     draw();
     changeGame(db, game.id, (g) => withCarryOver(g, which, !carryValue(game, which))).catch((error) => console.warn("Could not save the choice", error));
   },
-  // GDA-177: a per-game display switch, saved at once; never touches the team default.
+  // GDA-177 / GDA-251: the per-game "Rotation counts" switch, saved at once; never touches the team default.
   setDisplayChoice: (which) => {
     const game = openGame();
     if (!game) {
       return;
     }
-    const value = !(which === "showSeasonChart" ? showsSeasonChart(game, currentTeam()) : showsRotationCounts(game, currentTeam()));
+    const value = !showsRotationCounts(game, currentTeam());
     state.games = state.games.map((g) => (g.id === game.id ? withDisplayChoice(g, which, value) : g));
     draw();
     changeGame(db, game.id, (g) => withDisplayChoice(g, which, value)).catch((error) => console.warn("Could not save the choice", error));
@@ -1348,11 +1330,6 @@ const actions = {
       const half = screenHalf(state.screen);
       await saveThenGoTo(() => undoKickOff(db, state.gameId, half), half === 2 ? "half2" : "half1");
     }
-  }),
-  closeRotation: tap(() => {
-    state.rotationOpen = false;
-    state.hereDraft = null;
-    draw();
   }),
   // GDA-43 picker: the draft is the set of players ticked as here. Nothing is saved until Done.
   openHere: tap(() => {

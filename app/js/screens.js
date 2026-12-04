@@ -9,8 +9,8 @@ import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPl
 import { LIMITS, atLimit, byLineOffered, byLineOn, byLineResults, calcResult, calcSums, formationOptions, lengthText, swapLine, TURNS } from "./rotation-calc-rules.js";
 import { COUNT_NOTE, siteCode } from "./count-rules.js";
 import { TALLY_COLUMNS, interchangeRows, sortTally, tallyRows } from "./interchange-rules.js";
-import { LIST_COLUMNS, listMeasure, listRows } from "./season-list-rules.js";
-import { AREAS, seasonTotals, potdListRows } from "./season-rules.js";
+import { LIST_COLUMNS, LIST_CAPTION, listRows } from "./season-list-rules.js";
+import { AREAS, seasonKey, seasonTotals, potdListRows } from "./season-rules.js";
 import { gamesPlayed, goalDifferenceText, historyRows, resultRows, teamRecord } from "./history-rules.js";
 import { checkFormation, formatFormationDigits, formationOf, pitchRows } from "./formation-rules.js";
 import { canSaveName, initialsFor, shirtNumberOf } from "./squad-rules.js";
@@ -1641,8 +1641,18 @@ function planBody(game, view, state, actions, { editable, firstHalf, note, overl
   }
   // GDA-57: before kick-off the circles of players who are here carry the season chart (Absent circles do not: their row is built without it).
   // Before kick-off the 2nd half plan shows it too (GDA-109); once the game has kicked off the half time plan has none.
-  const totals = (firstHalf ? editable : !gameHasKickedOff(game)) && showsSeasonChart(game, currentTeamOf(state)) ? seasonTotals({ games: state.games, players: state.players, eventsByGame: {} }).players : null;
-  chartLevels = totals ? new Map([...totals].map(([id, season]) => [id, season.level])) : null;
+  // GDA-250: levels come from minutes, which need the games' events. Until main.js has loaded them (state.chartKey matches the season's games) no chart shows, never a halves-based one.
+  const wantsChart = (firstHalf ? editable : !gameHasKickedOff(game)) && showsSeasonChart(game, currentTeamOf(state)) && state.chartKey === seasonKey(state.games);
+  const totals = wantsChart ? seasonTotals({ games: state.games, players: state.players, eventsByGame: state.seasonEvents ?? {} }).players : null;
+  chartLevels = totals ? new Map([...totals].map(([id, season]) => [id, season.minutesLevel])) : null;
+  // A player with no minutes has no chart (as on the Season list), not an empty one.
+  if (chartLevels) {
+    for (const [id, season] of totals) {
+      if (!(season.minutesTotal > 0)) {
+        chartLevels.delete(id);
+      }
+    }
+  }
   const rows = pitchAndBench(view, state, editable, crowded, false, editable && firstHalf, overlay, actions, viewSwitch(state, actions));
   chartLevels = null; // the ABSENT row below has no chart
   return h(
@@ -2768,7 +2778,7 @@ function viewSwitch(state, actions) {
  * scrolling area. Settings (and in a running game the swap pill) stay in their corners, so the screen's other parts do not move.
  */
 function listBox(state, actions, caption, content, pill = null, tabs = null) {
-  // GDA-213: in a game the header holds the two tabs; the caption (the season's Halves / Minutes choice) then sits at the top of the scrolling area.
+  // GDA-213: in a game the header holds the two tabs; the caption (the season caption) then sits at the top of the scrolling area.
   const head = tabs ? [tabs, viewSwitch(state, actions)] : [h("span", { class: "lvcap", id: "listCaption" }, ...[].concat(caption)), viewSwitch(state, actions)];
   const top = tabs && caption ? [h("div", { class: "lvcap lvtop", id: "listCaption" }, ...[].concat(caption))] : [];
   return h(
@@ -2802,19 +2812,14 @@ function historyList(state, game, actions, pill) {
 const AREA_HEADINGS = { name: "Name", Goal: "Keeper", Defence: "Defence", Midfield: "Midfield", Attack: "Attack" };
 
 /**
- * List view before kick-off (GDA-48): every player with the share of halves they played in each area (GDA-173 works the
- * numbers out), A to Z until a heading is tapped. A dash and no level column for no halves played; nobody coloured or ranked.
+ * List view before kick-off (GDA-48): every player with the share of minutes they played in each area (GDA-173 works the
+ * numbers out), A to Z until a heading is tapped. A dash and no level column for no minutes played; nobody coloured or ranked.
  */
 function seasonList(state, game, actions, { tabs = null, pill = null } = {}) {
   const totals = seasonTotals({ games: state.games, players: state.players, eventsByGame: state.seasonEvents ?? {} });
   const sort = state.seasonSort;
-  const mode = state.seasonMode === "minutes" ? "minutes" : "halves"; // GDA-176: opens on Halves
-  const { here, absent } = listRows(state.players, totals.players, game.absent ?? [], sort, mode);
-  // The phone's own select (GDA-176) names the measure; 
-  const option = (value) => h("option", { value, selected: value === mode }, listMeasure(value));
-  const caption = [
-    h("select", { class: "lmode", id: "seasonMode", "aria-label": "Measure", onchange: (e) => actions.setSeasonMode(e.target.value) }, option("halves"), option("minutes")),
-  ];
+  const { here, absent } = listRows(state.players, totals.players, game.absent ?? [], sort);
+  const caption = LIST_CAPTION; // GDA-250: minutes is the only measure, so the caption is plain text (no select)
   if (totals.gamesCounted === 0) {
     return listBox(state, actions, caption, h("div", { class: "empty", id: "noSeason" }, "No saved games yet.", h("br"), "This fills in when a game is saved at Full Time."), pill, tabs);
   }
@@ -2904,24 +2909,20 @@ function potdPicker(state, game, actions) {
 /** GDA-109: "Goal" is stored in games and the export; on screen the position is called Keeper (S8). */
 const AREA_LABELS = { Goal: "Keeper", Defence: "Defence", Midfield: "Midfield", Attack: "Attack", Bench: "Bench", Absent: "Absent" };
 
-/** One game line on the profile. Halves: "1st Keeper \u00b7 2nd Bench". Minutes: "Keeper 20 min \u00b7 Bench 20 min" (whole minutes, none left out of order). */
-function profileGameText(line, mode) {
-  if (mode === "minutes") {
-    const parts = [...AREAS, "Bench"].map((area) => [area, Math.round(line.minutes[area])]).filter(([, minutes]) => minutes > 0);
-    return parts.length === 0 ? "\u2013" : parts.map(([area, minutes]) => `${AREA_LABELS[area]} ${minutes} min`).join(" \u00b7 ");
-  }
-  return `1st ${AREA_LABELS[line.halves[0]] ?? line.halves[0]} \u00b7 2nd ${AREA_LABELS[line.halves[1]] ?? line.halves[1]}`;
+/** One game line on the profile: "Keeper 20 min \u00b7 Bench 20 min" (whole minutes, none left out of order). */
+function profileGameText(line) {
+  const parts = [...AREAS, "Bench"].map((area) => [area, Math.round(line.minutes[area])]).filter(([, minutes]) => minutes > 0);
+  return parts.length === 0 ? "\u2013" : parts.map(([area, minutes]) => `${AREA_LABELS[area]} ${minutes} min`).join(" \u00b7 ");
 }
 
 /**
- * The season part of the profile (GDA-109, final layout GDA-174): SEASON heading with the Halves/Minutes select, the column chart
+ * The season part of the profile (GDA-109, final layout GDA-174): SEASON heading, the column chart
  * (four positions, Goals as a 5th element), ONE "Player of the day" line FIRST (under the note box in a game, under the name before kick-off; the switch is passed in only during a game), then the last 3 games. Only shows numbers (S3, S4).
  */
 function profileSeason(state, player, actions, potdSwitch) {
   const season = seasonTotals({ games: state.games, players: state.players, eventsByGame: state.seasonEvents ?? {} }).players.get(player.id);
-  const mode = state.seasonMode === "minutes" ? "minutes" : "halves"; // one shared choice with the season List
   const potdLine = h("div", { class: "ppod", id: "profileCounts" }, h("span", {}, "Player of the day"), h("span", { class: "pmuted" }, "\u00b7 ", h("b", { id: "profilePotd" }, String(season.potdCount)), " this season"), potdSwitch ?? null);
-  if (season.halvesPlayed === 0) {
+  if (season.lastGames.length === 0) {
     return [
       potdLine,
       h("div", { class: "pcap" }, "SEASON"),
@@ -2929,18 +2930,17 @@ function profileSeason(state, player, actions, potdSwitch) {
       h("div", { class: "pgoal", id: "profileGoalsLine" }, "Goals ", h("b", { id: "profileGoals" }, String(season.goals))),
     ];
   }
-  const percent = mode === "minutes" ? season.minutesPercent : season.percent;
-  const option = (value, text) => h("option", { value, selected: value === mode }, text);
+  const percent = season.minutesPercent;
   const column = (area) =>
     h("div", { class: "pcol", "data-area": area }, h("b", { class: "pp" }, percent[area] === null ? "\u2013" : `${percent[area]}%`), h("span", { class: "well" }, percent[area] === null ? null : h("i", { style: `height: ${percent[area]}%` })), h("span", { class: "plab" }, AREA_LABELS[area]));
-  // On Minutes a game saved without events has no minutes and is left out (it still counts in halves).
-  const games = season.lastGames.filter((line) => mode === "halves" || line.minutes !== null);
+  // A game saved without events has no minutes and is left out.
+  const games = season.lastGames.filter((line) => line.minutes !== null);
   return [
     potdLine,
-    h("div", { class: "phead" }, h("span", { class: "pcap" }, "SEASON"), h("select", { class: "lmode", id: "profileMode", "aria-label": "Show as", onchange: (e) => actions.setSeasonMode(e.target.value) }, option("halves", "Halves"), option("minutes", "Minutes"))),
+    h("div", { class: "phead" }, h("span", { class: "pcap" }, "SEASON")),
     h("div", { class: "pchart" }, ...AREAS.map(column), h("div", { class: "pcol pgoals" }, h("b", { class: "pp" }, "\u00a0"), h("span", { class: "well" }, h("b", { id: "profileGoals" }, String(season.goals))), h("span", { class: "plab" }, "Goals"))),
     h("div", { class: "pcap" }, "LAST 3 GAMES"),
-    h("div", { id: "profileGames" }, ...games.map((line) => h("div", { class: "pgame" }, h("span", { class: "po" }, `v ${line.opposition}`, h("small", {}, formatGameDate(line.date))), h("span", { class: "pr" }, profileGameText(line, mode))))),
+    h("div", { id: "profileGames" }, ...games.map((line) => h("div", { class: "pgame" }, h("span", { class: "po" }, `v ${line.opposition}`, h("small", {}, formatGameDate(line.date))), h("span", { class: "pr" }, profileGameText(line))))),
   ];
 }
 
@@ -3059,10 +3059,8 @@ function historyPlayers(state, actions, totals) {
   if (state.players.length === 0) {
     return h("div", { class: "empty", id: "noHistoryPlayers" }, "No players yet.");
   }
-  const mode = state.seasonMode === "minutes" ? "minutes" : "halves";
   const sort = state.historySort;
-  const rows = historyRows(state.players, totals, gamesPlayed(state.games, state.players), sort, mode);
-  const option = (value, text) => h("option", { value, selected: value === mode }, text);
+  const rows = historyRows(state.players, totals, gamesPlayed(state.games, state.players), sort);
   const heading = (column) => {
     const on = sort.column === column;
     return h(
@@ -3088,7 +3086,6 @@ function historyPlayers(state, actions, totals) {
   return h(
     "div",
     { role: "tabpanel" },
-    h("select", { class: "lmode", id: "historyMode", "aria-label": "Show as", onchange: (e) => actions.setSeasonMode(e.target.value) }, option("halves", "Halves"), option("minutes", "Minutes")),
     h(
       "table",
       { class: "hist", id: "historyTable" },

@@ -33,6 +33,11 @@ export function levelOf(n, played) {
 
 const emptyAreas = () => Object.fromEntries(AREAS.map((a) => [a, 0]));
 
+/** GDA-250: which games count in the season, as one text. The line-up chart reloads the games' events when it changes. */
+export function seasonKey(games) {
+  return games.filter(countsInSeason).map((g) => g.id).join(",");
+}
+
 /** Games newest first: by date, then by the game's id. */
 function newestFirst(lines) {
   return [...lines].sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.gameId > a.gameId ? 1 : b.gameId < a.gameId ? -1 : 0));
@@ -46,24 +51,18 @@ function newestFirst(lines) {
  * @returns {{ gamesCounted: number, gamesWithMinutes: number, players: Map<number, PlayerSeason> }}
  *
  * PlayerSeason = {
- *   halvesPlayed,                      // halves in Goal/Defence/Midfield/Attack; 0 means show a dash
- *   halves:  { Goal, Defence, Midfield, Attack },   // counts
- *   share:   { ... },                  // true fraction 0..1 (0 if none played)
- *   percent: { ... },                  // whole number, .5 up; null when no halves played (show a dash)
- *   level:   { ... },                  // 0..3, on halves (minutesLevel is the same on minutes)
  *   minutes: { ... },                  // minutes on the pitch in that area (may be fractional)
  *   minutesTotal,                      // all minutes on the pitch
  *   minutesShare:   { ... },           // true fraction of minutes (0 if none)
  *   minutesPercent: { ... },           // whole number, .5 up; null when no minutes
  *   goals, potdCount,                // GDA-109: season counts (real numbers, 0 allowed)
- *   lastGames: [{ gameId, date, opposition, halves: [1st, 2nd], minutes: { Goal, Defence, Midfield, Attack, Bench } | null }], newest first, max 3
+ *   lastGames: [{ gameId, date, opposition, minutes: { Goal, Defence, Midfield, Attack, Bench } | null }], newest first, max 3
  * }
- * Halves are read from each saved record (matched to players by ID; older records by line-ups and events, else by name); minutes are worked
- * out again from the game's events, as the record keeps only the half's name.
+ * GDA-250: season figures are minutes only. Which games a player was in comes from each saved record (matched to players by ID; older
+ * records by line-ups and events, else by name); the minutes are worked out from the game's events. A game saved without events has no minutes and is left out of every share.
  */
 export function seasonTotals({ games, players, eventsByGame }) {
   const eventsOf = (id) => (eventsByGame instanceof Map ? eventsByGame.get(id) : eventsByGame?.[id]) ?? [];
-  const halves = new Map(players.map((p) => [p.id, emptyAreas()]));
   const ms = new Map(players.map((p) => [p.id, emptyAreas()]));
   const idByName = new Map(players.map((p) => [p.name, p.id]));
   const ids = players.map((p) => p.id);
@@ -76,7 +75,7 @@ export function seasonTotals({ games, players, eventsByGame }) {
       continue; // not at Full Time, no record, or archived: not counted
     }
     gamesCounted++;
-    // Minutes (and, for old records, halves) come from the events. A game with no events counts in halves only.
+    // Minutes come from the events. A game with no events has no minutes (left out of every share).
     const events = eventsOf(game.id);
     const hasTimes = events.length > 0 && typeof game.firstHalfStartedAt === "number" && typeof game.secondHalfStartedAt === "number";
     const first = hasTimes ? timeInPositions(game.lineups.firstHalf.positions, ids, events, "firstHalf", game.firstHalfStartedAt, game.firstHalfEndedAt, formationOf(game, 1)) : null;
@@ -85,13 +84,8 @@ export function seasonTotals({ games, players, eventsByGame }) {
     // What each player did in this game (GDA-109): [1st half, 2nd half] names, goals and Player of the Day.
     const pair = new Map();
     const note = (id, names) => {
-      if (id !== undefined && halves.has(id)) {
+      if (id !== undefined && ms.has(id)) {
         pair.set(id, names);
-        for (const name of names) {
-          if (AREAS.includes(name)) {
-            halves.get(id)[name]++; // Bench and Absent are not areas
-          }
-        }
       }
     };
     if (rows.some((r) => r.id !== undefined)) {
@@ -122,7 +116,7 @@ export function seasonTotals({ games, players, eventsByGame }) {
       if (!names.some((n) => AREAS.includes(n))) {
         continue;
       }
-      const line = { gameId: game.id, date: game.record.date, opposition: game.record.opposition, halves: names, minutes: null };
+      const line = { gameId: game.id, date: game.record.date, opposition: game.record.opposition, minutes: null };
       if (hasTimes) {
         const times = { Goal: 0, Defence: 0, Midfield: 0, Attack: 0, Bench: 0 };
         [[first, game.firstHalfStartedAt, game.firstHalfEndedAt, names[0]], [second, game.secondHalfStartedAt, game.secondHalfEndedAt, names[1]]].forEach(([half, from, to, name]) => {
@@ -158,17 +152,10 @@ export function seasonTotals({ games, players, eventsByGame }) {
 
   const result = new Map();
   for (const { id } of players) {
-    const h = halves.get(id);
     const m = ms.get(id);
-    const played = AREAS.reduce((sum, a) => sum + h[a], 0);
     const msTotal = AREAS.reduce((sum, a) => sum + m[a], 0);
     const each = (fn) => Object.fromEntries(AREAS.map((a) => [a, fn(a)]));
     result.set(id, {
-      halvesPlayed: played,
-      halves: { ...h },
-      share: each((a) => (played ? h[a] / played : 0)),
-      percent: each((a) => (played ? percentOf(h[a], played) : null)),
-      level: each((a) => levelOf(h[a], played)),
       minutes: each((a) => m[a] / 60000),
       minutesTotal: msTotal / 60000,
       minutesShare: each((a) => (msTotal ? m[a] / msTotal : 0)),

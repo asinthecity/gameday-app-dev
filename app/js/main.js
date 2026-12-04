@@ -2,7 +2,8 @@
 // save it, read the saved data back, then draw. So the screen only ever shows
 // what is really stored.
 
-import { DB_VERSION, getMeta, openDatabase, setMeta, readAllStores, replaceAllStores } from "./db.js";
+import { DB_VERSION, openDatabase, readAllStores, replaceAllStores } from "./db.js";
+import { seasonKey } from "./season-rules.js";
 import { watchLineUpPresses } from "./drag.js";
 import { sortAfterTap } from "./interchange-rules.js";
 import { NO_SWIPE_START, POPUP_OPEN, swipeOf } from "./swipe-rules.js";
@@ -128,8 +129,8 @@ const state = {
   tallySort: { column: "name", descending: false }, // The bench time table's sort. GDA-223: kept in memory while the app is open (not saved to the phone).
   listTab: "game", // GDA-213: the tab of a game's List view ("game" = Interchange history, "season" = Season positions). Never saved; opens on "game".
   listView: false, // GDA-48: the line-up / game shows the List instead of the Pitch. Never saved; every screen opens on the Pitch.
-  seasonMode: "halves", // GDA-176/109: halves or minutes, one choice shared by the season List and the player profile; remembered on the phone (meta "seasonMode"), halves the first time
-  seasonEvents: {}, // GDA-176: saved events by game, read when the List opens (for minutes)
+  seasonEvents: {}, // GDA-176: saved events by game, read when the List opens (the minutes are worked out from them)
+  chartKey: null, // GDA-250: the season's games (seasonKey) whose events are loaded for the line-up chart; the chart shows only when it matches. Never saved.
   historyTab: "results", // GDA-187: the season tabs ("players" or "results"), on Season history and (GDA-185) on Home. Home and Season history both open on Results. Not remembered.
   historySort: { column: "name", descending: false }, // GDA-187: its player table's sort. Not remembered.
   seasonSort: { column: "name", descending: false }, // GDA-48: the season List's sort. GDA-223: kept in memory while the app is open (not saved to the phone).
@@ -174,7 +175,6 @@ const state = {
 };
 
 // The current team's squad and games (never another team's).
-const SEASON_MODE_KEY = "seasonMode"; // GDA-109: where the shared Halves / Minutes choice is kept
 const squadNow = () => loadSquad(db, state.currentTeamId, state.firstTeamId);
 const gamesNow = () => loadGames(db, state.currentTeamId, state.firstTeamId);
 
@@ -198,7 +198,6 @@ async function loadEverything() {
   state.clubLogos = loadClubLogos(); // GDA-221
   setLogos(state.logos);
   state.games = await gamesNow();
-  state.seasonMode = (await getMeta(db, SEASON_MODE_KEY)) === "minutes" ? "minutes" : "halves"; // GDA-109
   state.tourSeen = await loadSeen(db); // GDA-212
   state.tourOff = await loadTourOff(db);
   await giveOppositionOwners(db, state.currentTeamId); // R-C8: once; older entries with no owning team get one
@@ -277,8 +276,34 @@ async function saveTeamThenHome(save) {
   }
 }
 
+// GDA-250: the line-up's season chart is worked out from minutes, so it needs the games' events. They are read in the background
+// when a half's screen draws and the season's games have changed; the line-up never waits (no chart until they are in).
+let chartAsked = null;
+function loadChartEvents() {
+  if (state.screen !== "half1" && state.screen !== "half2") {
+    return;
+  }
+  const key = seasonKey(state.games);
+  if (key === chartAsked) {
+    return; // already read (or already tried: a failed read is not retried in a loop)
+  }
+  chartAsked = key;
+  if (key === "") {
+    state.chartKey = key; // no finished games: nothing to read
+    return;
+  }
+  loadSeasonEvents(db)
+    .then((events) => {
+      state.seasonEvents = events;
+      state.chartKey = key;
+      draw();
+    })
+    .catch((error) => console.warn("Could not read the season's events for the chart", error)); // no chart
+}
+
 function draw() {
   state.updateNotice = currentUpdateNotice();
+  loadChartEvents();
   drawScreen(state, actions);
   drawWelcome(state, actions); // GDA-212: the first-open welcome, over whatever screen is under it
   drawTip(state, actions); // GDA-212: at most one tip, only on the Demo team; it changes no data
@@ -832,7 +857,7 @@ const actions = {
       state.seasonEvents = await loadSeasonEvents(db);
     } catch (error) {
       console.warn("Could not read the season's events", error);
-      state.seasonEvents = {}; // halves still show; minutes show dashes
+      state.seasonEvents = {}; // no events: minutes show dashes
     }
     state.historyTab = "results"; // GDA-185: Results first, same as Home
     state.historySort = { column: "name", descending: false };
@@ -1058,7 +1083,7 @@ const actions = {
         state.seasonEvents = await loadSeasonEvents(db);
       } catch (error) {
         console.warn("Could not read the season's events", error);
-        state.seasonEvents = {}; // halves still show; minutes show dashes
+        state.seasonEvents = {}; // no events: minutes show dashes
       }
     }
     draw();
@@ -1485,16 +1510,11 @@ const actions = {
         state.seasonEvents = await loadSeasonEvents(db);
       } catch (error) {
         console.warn("Could not read the season's events", error);
-        state.seasonEvents = {}; // halves still show; minutes show dashes
+        state.seasonEvents = {}; // no events: minutes show dashes
       }
     }
     draw();
   }),
-  setSeasonMode: (mode) => {
-    state.seasonMode = mode === "minutes" ? "minutes" : "halves";
-    setMeta(db, SEASON_MODE_KEY, state.seasonMode).catch((error) => console.warn("Could not remember Halves / Minutes", error)); // a failed save only means it forgets next time
-    draw();
-  },
   sortSeason: tap((column) => {
     state.seasonSort = sortAfterTap(state.seasonSort, column);
     draw();
@@ -1918,7 +1938,7 @@ const lineUpRules = {
       state.seasonEvents = await loadSeasonEvents(db); // the minutes are worked out from these
     } catch (error) {
       console.warn("Could not read the season's events", error);
-      state.seasonEvents = {}; // halves still show; minutes show dashes
+      state.seasonEvents = {}; // no events: minutes show dashes
     }
     state.noteFor = spot.playerId;
     state.noteDraft = null;

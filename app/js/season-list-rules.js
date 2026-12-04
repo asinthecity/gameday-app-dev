@@ -14,23 +14,19 @@ const byName = (a, b) => a.name.localeCompare(b.name);
  * @param {Map} totals        seasonTotals(...).players (id -> PlayerSeason)
  * @param {number[]} absentIds players marked Absent for this game
  * @param {{column: string, descending: boolean}} sort
- * @param {"halves"|"minutes"} mode  which figures to show (GDA-176); the sort and dash rules are the same in both
  * @returns {{ here: Row[], absent: Row[] }}   Row = { id, name, played, percent: {Goal.. Attack}, level: {Goal.. Attack} 0..3 } (percent null = show a dash)
  *
  * Absent players are listed last, under their own heading, sorted the same way within it.
- * On an area column, players with no halves played (dashes) come last in BOTH directions.
+ * On an area column, players with no minutes (dashes) come last in BOTH directions.
  * Ties are always by name A to Z. The sort uses the whole-number percent that is shown.
  */
-export function listRows(players, totals, absentIds, sort, mode = "halves") {
+export function listRows(players, totals, absentIds, sort) {
   const rows = players.map((p) => {
     const season = totals.get(p.id);
     const zero = Object.fromEntries(AREAS.map((a) => [a, 0]));
     const none = Object.fromEntries(AREAS.map((a) => [a, null]));
-    if (mode === "minutes") {
-      // "played" here means "has minutes": a player with no minutes shows dashes, last in either direction (S5).
-      return { id: p.id, name: p.name, played: season?.minutesTotal > 0 ? 1 : 0, percent: season?.minutesPercent ?? none, level: season?.minutesLevel ?? zero };
-    }
-    return { id: p.id, name: p.name, played: season?.halvesPlayed ?? 0, percent: season?.percent ?? none, level: season?.level ?? zero };
+    // "played" here means "has minutes": a player with no minutes shows dashes, last in either direction (S5).
+    return { id: p.id, name: p.name, played: season?.minutesTotal > 0 ? 1 : 0, percent: season?.minutesPercent ?? none, level: season?.minutesLevel ?? zero };
   });
   const way = sort.descending ? -1 : 1;
   const order = (a, b) => {
@@ -46,7 +42,5 @@ export function listRows(players, totals, absentIds, sort, mode = "halves") {
   return { here: sorted.filter((r) => !absentIds.includes(r.id)), absent: sorted.filter((r) => absentIds.includes(r.id)) };
 }
 
-/** The measure's name, the first part of the caption. */
-export function listMeasure(mode) {
-  return mode === "minutes" ? "% of minutes played" : "% of halves played";
-}
+/** The caption above the list (GDA-250: minutes is the only measure). */
+export const LIST_CAPTION = "% of minutes played";

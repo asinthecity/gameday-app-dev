@@ -85,7 +85,7 @@ import { rememberFirstTeamId, canSwitchTeams, cleanTeamForm, deleteRefusal, newG
 import { applyUpdate, currentUpdateNotice, startUpdates } from "./updates.js";
 import { loadSeen, loadTourOff, restartTour, runFirstOpen, saveSeen, saveTourOff } from "./tour-store.js"; // GDA-212: the App tour
 import { openFeedback } from "./feedback.js"; // GDA-216
-import { metaWithFlag, TIP_COUNT, withSeen } from "./tour-rules.js";
+import { isDemoTeam, metaWithFlag, TIP_COUNT, withSeen } from "./tour-rules.js";
 import { drawTip, drawWelcome } from "./tips.js";
 
 const SAVE_PROBLEM = "That did not save. Please try again.";
@@ -1768,11 +1768,19 @@ const actions = {
   startTour: async () => {
     state.welcomeOpen = false;
     state.tourOff = false;
-    draw();
+    // The tips show on the Demo team only (GDA-259 B8): when the coach's own team is current, go to the Demo team first.
+    const demo = state.teams.find(isDemoTeam);
+    const toDemo = demo && demo.id !== state.currentTeamId && canSwitchTeams(state.games);
+    if (!toDemo) {
+      draw();
+    }
     try {
       await saveTourOff(db, false);
     } catch (error) {
       console.warn("Could not save the tour setting", error);
+    }
+    if (toDemo) {
+      await saveTeamThenHome(() => switchTeam(db, demo.id));
     }
   },
   exploreAlone: async () => {

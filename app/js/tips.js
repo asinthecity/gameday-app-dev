@@ -363,7 +363,7 @@ export function drawWelcome(state, actions) {
   // (isInstalled is the same test Data back up uses; it is true only when the app is certainly on the Home Screen.)
   let homeLine = null;
   if (!isInstalled()) {
-    homeLine = el("p", "fineprint", "First, add Game Day to your Home Screen so your data stays safe. ");
+    homeLine = el("p", "fineprint", "First, add Game Day to your Home Screen so your data is remembered. ");
     const how = el("button", "elink", "How?");
     how.type = "button";
     how.id = "welcomeHow";

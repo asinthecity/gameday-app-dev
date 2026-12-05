@@ -1769,7 +1769,9 @@ const actions = {
     state.welcomeOpen = false;
     state.tourOff = false;
     // The tips show on the Demo team only (GDA-259 B8): when the coach's own team is current, go to the Demo team first.
-    const demo = state.teams.find(isDemoTeam);
+    // An archived Demo team is brought back (it is then current), as App tour makes a deleted one again.
+    const archivedDemo = state.archivedTeams.find(isDemoTeam);
+    const demo = state.teams.find(isDemoTeam) ?? archivedDemo;
     const toDemo = demo && demo.id !== state.currentTeamId && canSwitchTeams(state.games);
     if (!toDemo) {
       draw();
@@ -1780,7 +1782,7 @@ const actions = {
       console.warn("Could not save the tour setting", error);
     }
     if (toDemo) {
-      await saveTeamThenHome(() => switchTeam(db, demo.id));
+      await saveTeamThenHome(() => (demo === archivedDemo ? bringBackTeam(db, demo.id) : switchTeam(db, demo.id)));
     }
   },
   exploreAlone: async () => {

@@ -64,8 +64,9 @@ function dateText(date) {
 }
 
 /**
- * The two Demo games' details. `now` is a Date. The ready game is today; the finished game is a week ago
- * and was played at 10:00 (its times are real timestamps in the past, so no clock is running).
+ * The Demo games' details. `now` is a Date. The ready game is today; the finished game is a week ago and was
+ * played at 10:00 (its times are real timestamps in the past, so no clock is running). `earlier` (GDA-261) holds
+ * four more finished games, one a week each, going back from two weeks ago, oldest first, so the season has a history.
  */
 export function demoGames(now) {
   const lastWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7, 10, 0, 0);
@@ -73,6 +74,10 @@ export function demoGames(now) {
     ready: { date: dateText(now), kickOff: "10:00", opposition: "Sample FC", venueTag: "Home", venue: "" },
     finished: { date: dateText(lastWeek), kickOff: "10:00", opposition: "Example United", venueTag: "Away", venue: "" },
     kickOffAt: lastWeek.getTime(),
+    earlier: EARLIER_GAMES.map((spec) => {
+      const played = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7 * spec.weeksAgo, 10, 0, 0);
+      return { date: dateText(played), kickOff: "10:00", opposition: spec.opposition, venueTag: spec.venueTag, venue: "", kickOffAt: played.getTime() };
+    }),
   };
 }
 
@@ -106,6 +111,81 @@ export function demoFinishedPlan(kickOffAt, halfMinutes = DEMO_TEAM.halfMinutes)
       { half: 2, at: secondStart + 3 * MIN, moves: [{ on: 7, place: 5 }, { on: 1, place: 6 }, { on: 8, place: 4 }] },
       { half: 2, at: secondStart + 12 * MIN, moves: [{ on: 5, place: 7 }, { on: 9, place: 3 }, { on: 6, place: 8 }] },
     ],
+  };
+}
+
+/**
+ * GDA-261: four earlier finished games so the Demo team's season bars, player cards and season history mean something.
+ * Fixed, hand-written (not random), oldest first, with plain made-up opponents. With "Example United" (3-2, last week) the
+ * season reads W 3-2, L 1-3, D 2-2, W 4-1, L 0-2. Times are whole minutes into the half; goals' `scorer` and Swaps' `on` are
+ * squad indexes. The keeper (place 0) is shared by Alex (0), Ethan (4) and Kai (10) and only changes at half time or between games. Every game starts with `start` (default: squad players 0 to 8) on the pitch (tour-store.js drags them on before kick-off; a new game's pitch is empty), then real Swaps.
+ */
+const EARLIER_GAMES = [
+  {
+    weeksAgo: 5, opposition: "Sample Wanderers", venueTag: "Away", potd: 0, // lost 0-2
+    goals: [{ side: "them", half: 1, min: 15 }, { side: "them", half: 2, min: 20 }],
+    start: [4,7,2,11,3,5,1,0,9], // squad players on places 0 to 8 at kick-off; place 0 is the keeper
+    swaps: [
+      { half: 1, at: 10, moves: [{ on: 6, place: 2 }, { on: 8, place: 1 }] },
+      { half: 1, at: 18, moves: [{ on: 10, place: 8 }, { on: 7, place: 7 }, { on: 2, place: 6 }] },
+      { half: 2, at: 5, moves: [{ on: 9, place: 1 }, { on: 1, place: 4 }, { on: 0, place: 8 }] },
+      { half: 2, at: 15, moves: [{ on: 3, place: 2 }, { on: 10, place: 5 }, { on: 8, place: 8 }] },
+    ],
+  },
+  {
+    weeksAgo: 4, opposition: "Mock City", venueTag: "Home", potd: 7, // won 4-1
+    goals: [{ side: "us", scorer: 7, half: 1, min: 5 }, { side: "us", scorer: 8, half: 1, min: 18 }, { side: "us", scorer: 4, half: 2, min: 8 }, { side: "them", half: 2, min: 14 }, { side: "us", scorer: 10, half: 2, min: 22 }],
+    start: [10,0,3,2,7,9,8,6,5], // squad players on places 0 to 8 at kick-off; place 0 is the keeper
+    swaps: [
+      { half: 1, at: 9, moves: [{ on: 1, place: 8 }, { on: 4, place: 6 }, { on: 11, place: 4 }] },
+      { half: 1, at: 19, moves: [{ on: 5, place: 6 }, { on: 8, place: 2 }] },
+      { half: 2, at: 4, moves: [{ on: 4, place: 2 }, { on: 3, place: 7 }, { on: 7, place: 8 }] },
+      { half: 2, at: 12, moves: [{ on: 6, place: 3 }, { on: 1, place: 1 }, { on: 8, place: 5 }] },
+    ],
+  },
+  {
+    weeksAgo: 3, opposition: "Test Athletic", venueTag: "Away", potd: 5, // drew 2-2
+    goals: [{ side: "them", half: 1, min: 4 }, { side: "us", scorer: 5, half: 1, min: 14 }, { side: "us", scorer: 8, half: 2, min: 9 }, { side: "them", half: 2, min: 19 }],
+    start: [0,3,8,11,7,6,5,2,4], // squad players on places 0 to 8 at kick-off; place 0 is the keeper
+    swaps: [
+      { half: 1, at: 11, moves: [{ on: 1, place: 4 }, { on: 9, place: 8 }] },
+      { half: 1, at: 18, moves: [{ on: 10, place: 3 }, { on: 7, place: 2 }] },
+      { half: 2, at: 0.1, moves: [{ on: 4, place: 0 }] },
+      { half: 2, at: 6, moves: [{ on: 11, place: 6 }, { on: 0, place: 1 }] },
+      { half: 2, at: 14, moves: [{ on: 8, place: 5 }, { on: 5, place: 4 }, { on: 3, place: 7 }] },
+    ],
+  },
+  {
+    weeksAgo: 2, opposition: "Test Rovers", venueTag: "Home", potd: 3, // lost 1-3
+    goals: [{ side: "them", half: 1, min: 10 }, { side: "them", half: 1, min: 17 }, { side: "them", half: 2, min: 9 }, { side: "us", scorer: 6, half: 2, min: 15 }],
+    start: [10,2,1,9,11,5,8,6,4], // squad players on places 0 to 8 at kick-off; place 0 is the keeper
+    swaps: [
+      { half: 1, at: 8, moves: [{ on: 3, place: 3 }, { on: 7, place: 2 }] },
+      { half: 1, at: 16, moves: [{ on: 1, place: 5 }, { on: 9, place: 4 }] },
+      { half: 2, at: 0.1, moves: [{ on: 0, place: 0 }] },
+      { half: 2, at: 4, moves: [{ on: 10, place: 7 }, { on: 11, place: 1 }, { on: 5, place: 2 }] },
+      { half: 2, at: 14, moves: [{ on: 7, place: 8 }, { on: 2, place: 3 }, { on: 6, place: 2 }] },
+    ],
+  },
+];
+
+/**
+ * The plan (same shape as demoFinishedPlan's) for one of the earlier games: its goals, Swaps and Player of the day
+ * with real timestamps from the kick-off. `index` is the position in demoGames(now).earlier.
+ */
+export function demoEarlierPlan(index, kickOffAt, halfMinutes = DEMO_TEAM.halfMinutes) {
+  const spec = EARLIER_GAMES[index];
+  const secondStart = kickOffAt + (halfMinutes + 5) * MIN;
+  const startOf = (half) => (half === 1 ? kickOffAt : secondStart);
+  return {
+    firstHalfStart: kickOffAt,
+    firstHalfEnd: kickOffAt + halfMinutes * MIN,
+    secondHalfStart: secondStart,
+    secondHalfEnd: secondStart + halfMinutes * MIN,
+    goals: spec.goals.map((g) => ({ side: g.side, scorer: g.scorer ?? null, half: g.half, at: startOf(g.half) + g.min * MIN })),
+    potd: spec.potd,
+    start: spec.start,
+    swaps: spec.swaps.map((w) => ({ half: w.half, at: startOf(w.half) + w.at * MIN, moves: w.moves })),
   };
 }
 

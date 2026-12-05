@@ -5,7 +5,7 @@
 // part-way is undone here by deleting the half-made team (deleteTeam removes a team with all its records at once).
 
 import { getMeta, read, setMeta } from "./db.js";
-import { addGame, addGoal, changeGame, endHalf, fullTime, planPair, startFirstHalf, startSecondHalf, swapPlayers } from "./game-store.js";
+import { addGame, addGoal, changeGame, endHalf, fullTime, movePlayer, planPair, startFirstHalf, startSecondHalf, swapPlayers } from "./game-store.js";
 import { withPotd } from "./game-rules.js";
 import { addPlayer, loadSquad } from "./squad-store.js";
 import { saveLogo } from "./logo-store.js";
@@ -13,7 +13,9 @@ import { savePhoto } from "./photo-store.js";
 import { PHOTO_QUALITY, PHOTO_SIZE } from "./photo-rules.js";
 import { addTeam, deleteTeam, loadTeams } from "./team-store.js";
 import { newGameFormFor, teamValuesToSave } from "./team-rules.js";
-import { cleanSeen, DEMO_LOGO_FILE, DEMO_PLAYERS, demoPhotoFile, OFF_KEY, DEMO_TEAM, demoFinishedPlan, demoGames, demoTeamExists, isFreshInstall, SEEN_KEY, TOUR_FLAG } from "./tour-rules.js";
+import { cleanSeen, DEMO_LOGO_FILE, DEMO_PLAYERS, demoPhotoFile, OFF_KEY, DEMO_TEAM, demoEarlierPlan, demoFinishedPlan, demoGames, demoTeamExists, isFreshInstall, SEEN_KEY, TOUR_FLAG } from "./tour-rules.js";
+
+const MINUTE = 60 * 1000;
 
 /** Reads what the fresh-install rule needs, in ONE read: every team, player and game record, and the flag. */
 function readFacts(db) {
@@ -70,8 +72,8 @@ async function addDemoPictures(db, teamId, squad) {
 }
 
 /**
- * Makes the Demo team, its squad of 12, a ready game v "Sample FC" and a finished game v "Example United"
- * (won 3-2, with goals, minutes and a Player of the day). The Demo team becomes the current team (addTeam does it).
+ * Makes the Demo team, its squad of 12, a ready game v "Sample FC" and five finished games (the latest v "Example United",
+ * won 3-2; GDA-261 added four earlier weeks) with goals, minutes and a Player of the day. The Demo team becomes the current team (addTeam does it).
  * If any step fails, the half-made team is deleted and the error is thrown: nothing half-made is left.
  */
 async function createDemoTeam(db, now = new Date()) {
@@ -87,32 +89,47 @@ async function createDemoTeam(db, now = new Date()) {
     await addDemoPictures(db, teamId, squad);
     const games = demoGames(now);
 
-    // The finished game, played a week ago: kick-off, goals, half time, 2nd half, Full Time.
-    const plan = demoFinishedPlan(games.kickOffAt, team.halfMinutes);
-    const finishedId = await addGame(db, { ...newGameFormFor(team), ...games.finished }, team, firstTeamId);
-    await startFirstHalf(db, finishedId, plan.firstHalfStart);
-    // One half, in time order: its goals and its Swaps (each Swap plans every move, then swaps them together, as in a real game).
-    const playHalf = async (half) => {
-      const steps = [...plan.goals.filter((g) => g.half === half).map((g) => ({ ...g, kind: "goal" })), ...plan.swaps.filter((w) => w.half === half).map((w) => ({ ...w, kind: "swap" }))].sort((x, y) => x.at - y.at);
-      for (const step of steps) {
-        if (step.kind === "goal") {
-          const scorerId = step.scorer === null ? null : squad[step.scorer].id;
-          await addGoal(db, finishedId, { id: crypto.randomUUID(), side: step.side, scorerId, at: step.at });
-        } else {
-          for (const move of step.moves) {
-            await planPair(db, finishedId, squad[move.on].id, { place: move.place });
-          }
-          await swapPlayers(db, finishedId, step.at);
+    // The finished games, oldest first (GDA-261: four earlier weeks, then last week's 3-2): kick-off, goals, half time, 2nd half, Full Time.
+    const playFinished = async (details, plan) => {
+      const { kickOffAt: ignored, ...form } = details;
+      const finishedId = await addGame(db, { ...newGameFormFor(team), ...form }, team, firstTeamId);
+      // The coach's starting line-up, as a drag on the line-up screen: the plan's `start` (default squad players 0 to 8) on places 0 to 8, the rest on the bench.
+      // (A new game starts with an empty pitch; the plans' minutes assume this line-up.)
+      for (let place = 0; place < 9; place++) {
+        try {
+          await movePlayer(db, finishedId, squad[plan.start?.[place] ?? place].id, { place }, plan.firstHalfStart - MINUTE);
+        } catch (alreadyThere) {
+          // A player already in that place is refused as "no move": fine, the line-up is as wanted.
         }
       }
+      await startFirstHalf(db, finishedId, plan.firstHalfStart);
+      // One half, in time order: its goals and its Swaps (each Swap plans every move, then swaps them together, as in a real game).
+      const playHalf = async (half) => {
+        const steps = [...plan.goals.filter((g) => g.half === half).map((g) => ({ ...g, kind: "goal" })), ...plan.swaps.filter((w) => w.half === half).map((w) => ({ ...w, kind: "swap" }))].sort((x, y) => x.at - y.at);
+        for (const step of steps) {
+          if (step.kind === "goal") {
+            const scorerId = step.scorer === null ? null : squad[step.scorer].id;
+            await addGoal(db, finishedId, { id: crypto.randomUUID(), side: step.side, scorerId, at: step.at });
+          } else {
+            for (const move of step.moves) {
+              await planPair(db, finishedId, squad[move.on].id, { place: move.place });
+            }
+            await swapPlayers(db, finishedId, step.at);
+          }
+        }
+      };
+      await playHalf(1);
+      await endHalf(db, finishedId, plan.firstHalfEnd);
+      await startSecondHalf(db, finishedId, plan.secondHalfStart);
+      await playHalf(2);
+      await endHalf(db, finishedId, plan.secondHalfEnd);
+      await changeGame(db, finishedId, (game) => withPotd(game, squad[plan.potd].id, true));
+      await fullTime(db, finishedId);
     };
-    await playHalf(1);
-    await endHalf(db, finishedId, plan.firstHalfEnd);
-    await startSecondHalf(db, finishedId, plan.secondHalfStart);
-    await playHalf(2);
-    await endHalf(db, finishedId, plan.secondHalfEnd);
-    await changeGame(db, finishedId, (game) => withPotd(game, squad[plan.potd].id, true));
-    await fullTime(db, finishedId);
+    for (const [index, details] of games.earlier.entries()) {
+      await playFinished(details, demoEarlierPlan(index, details.kickOffAt, team.halfMinutes));
+    }
+    await playFinished(games.finished, demoFinishedPlan(games.kickOffAt, team.halfMinutes));
 
     // The ready game: today, line-up set by the game's own pre-placing (9 on the pitch, 3 on the bench).
     await addGame(db, { ...newGameFormFor(team), ...games.ready }, team, firstTeamId);

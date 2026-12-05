@@ -31,6 +31,22 @@ export function addPlayer(db, name, teamId, firstTeamId, number = null) {
   });
 }
 
+/**
+ * GDA-259a: saves every name as a new player of the given team in ONE transaction, so all are saved or none are
+ * (a failure on any one rolls the whole list back). Works for any team id. Finishes once the players are stored.
+ */
+export function addPlayers(db, names, teamId, firstTeamId) {
+  return change(db, ["players"], (tx) => {
+    const players = tx.objectStore("players");
+    players.getAll().onsuccess = (event) => {
+      const count = ofTeam(event.target.result, teamId, firstTeamId).length;
+      names.forEach((name, index) => {
+        players.add(withTeamId({ name, colour: colourForNewPlayer(count + index), active: true }, teamId));
+      });
+    };
+  });
+}
+
 /** Reads one player and writes back the changes, all in one transaction. */
 function updatePlayer(db, id, changes) {
   return change(db, ["players"], (tx) => {

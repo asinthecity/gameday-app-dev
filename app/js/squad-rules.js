@@ -76,3 +76,43 @@ export function duplicateNameMessage(squad, name, exceptId = null) {
   }
   return `${tidy} is already in the squad. Add a letter to tell them apart, e.g. ${tidy} M.`;
 }
+
+// ---- GDA-259a: "Add several players" (one name per line) ----
+
+export const EMPTY_BOX_PROBLEM = "Add at least one name";
+
+/**
+ * The names in the squad box, ready to save. Handles Windows and Mac line breaks, ignores blank lines, removes a
+ * list marker at the start of a line ("1. Sam", "2)Sam", "- Sam", "-Sam", "• Sam") and trims each name (cleanName).
+ * Nothing else is changed ("O'Neil", "Zoë" and notes in brackets stay as typed). A line with only a marker ("3.") is blank.
+ */
+export function parseSquadBox(text) {
+  return String(text ?? "")
+    .split(/\r\n|\r|\n/)
+    .map((line) => cleanName(cleanName(line).replace(/^(?:\d+\s*[.)]|[-•])\s*/, "")))
+    .filter((name) => name.length > 0);
+}
+
+/** The Save button's words: "Save" for an empty box, otherwise how many players it will add. */
+export function squadBoxButtonLabel(count) {
+  if (count <= 0) return "Save";
+  return count === 1 ? "Add 1 player" : `Add ${count} players`;
+}
+
+/**
+ * The refusal for a list of names, or "" if all can be saved. A name on two lines is refused first (in line order),
+ * then a name already in the squad (the shared duplicateNameMessage). `squad` is the team's players still in the squad.
+ */
+export function squadBoxProblem(names, squad) {
+  const seen = new Set();
+  for (const name of names) {
+    const key = name.toLowerCase();
+    if (seen.has(key)) {
+      return `${name} is on two lines. Add a letter to tell them apart, e.g. ${name} M.`;
+    }
+    seen.add(key);
+    const already = duplicateNameMessage(squad, name);
+    if (already) return already;
+  }
+  return "";
+}

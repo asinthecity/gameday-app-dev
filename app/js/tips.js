@@ -130,7 +130,7 @@ function buildLayer(tip, targets, actions) {
     send.textContent = "Send feedback";
     send.onclick = () => {
       openFeedback();
-      actions.tipGotIt(tip.n);
+      actions.tipGotIt(tip.n, true); // the feedback form is open: no end-of-tour card on top of it
     };
     row.classList.add("tipRowTwo"); // the count on its own line, the two buttons under it (no crowding on a narrow phone)
     row.append(count, send, got);
@@ -244,6 +244,10 @@ function clear() {
  */
 export function drawTip(state, actions) {
   clear();
+  if (state.tourEnd && isDemoTeam(state.teams.find((candidate) => candidate.id === state.currentTeamId))) {
+    drawTourEnd(actions);
+    return;
+  }
   const ctx = contextOf(state);
   const n = dueTip(ctx);
   if (n === null) {
@@ -268,6 +272,35 @@ export function drawTip(state, actions) {
   document.body.append(parts.layer);
   place(parts, targets);
   shown = { parts, targets };
+}
+
+/** GDA-259b: the card after the last tip. Offers "Set up my team" and says how to remove the Demo team later. Changes no data. */
+function drawTourEnd(actions) {
+  const layer = document.createElement("div");
+  layer.id = LAYER_ID;
+  const box = document.createElement("div");
+  box.className = "tipBox tourEnd";
+  box.id = "tourEnd";
+  box.setAttribute("role", "status");
+  const make = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = text;
+    return node;
+  };
+  const setUp = make("button", "btn pri", "Set up my team");
+  setUp.id = "tourEndSetup";
+  setUp.onclick = () => actions.setupTeam();
+  const done = make("button", "btn", "Done");
+  done.id = "tourEndDone";
+  done.onclick = () => actions.tourEndDone();
+  box.append(make("p", "", "That is the tour."), make("p", "hint", "To remove the Demo team later: Team settings > Delete team."), setUp, done);
+  layer.append(box);
+  document.body.append(layer);
+  const frame = document.getElementById("frame").getBoundingClientRect();
+  box.style.setProperty("--fl", `${frame.left}px`);
+  box.style.setProperty("--fw", `${frame.width}px`);
+  box.style.top = `${Math.max(GAP, (window.innerHeight - box.getBoundingClientRect().height) / 2)}px`; // centred on the screen
 }
 
 /** Scrolling or turning the phone moves the controls: put the ring and bubble back on them. The tip is not rebuilt. */
@@ -337,14 +370,18 @@ export function drawWelcome(state, actions) {
     how.onclick = () => root.append(howSheet(el, () => document.getElementById("welcomeHowSheet")?.remove()));
     homeLine.append(how);
   }
-  const start = el("button", "btn solid", "Start the tour");
+  // GDA-259b: "Set up my team" is the Main button (one per screen, §9a); the two tour buttons are Secondary.
+  const setUp = el("button", "btn pri", "Set up my team");
+  setUp.id = "welcomeSetup";
+  setUp.onclick = () => actions.setupTeam();
+  const start = el("button", "btn", "Take a tour");
   start.id = "welcomeStart";
   start.onclick = () => actions.startTour();
   const explore = el("button", "btn", "Explore on my own");
   explore.id = "welcomeExplore";
   explore.onclick = () => actions.exploreAlone();
   const buttons = el("div", "wButtons");
-  buttons.append(start, explore);
+  buttons.append(setUp, start, explore);
   const main = el("div", "wMain");
   main.append(picture("icons/icon-180.png", "wLogo"), title, el("p", "", "Manage line-ups, rotations and game time."), demo, ...(homeLine ? [homeLine] : []));
   root.append(main, buttons);

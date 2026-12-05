@@ -607,8 +607,11 @@ button.tl.them { text-align: right; }
 .elink { display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--tap); margin-top: var(--s4); padding: 0; border: 0; background: none; color: var(--brand); font: inherit; text-decoration: underline; }
 .nt { gap: var(--s6); white-space: pre-line; }
 .nt b { font-size: var(--fs-body); }
-#noteSheet textarea { width: 100%; min-height: var(--s72); box-sizing: border-box; font-family: inherit; font-size: var(--fs-body); color: var(--ink); background: var(--page); border: var(--bw-signal) solid var(--edge); border-radius: var(--r-control); padding: var(--s9) var(--s11); resize: none; }
-#noteSheet textarea:focus, #noteSheet textarea:focus-visible { outline: var(--bw-signal) solid var(--focus); outline-offset: var(--bw); }
+#noteSheet textarea, #squadBox { width: 100%; min-height: var(--s72); box-sizing: border-box; font-family: inherit; font-size: var(--fs-body); color: var(--ink); background: var(--page); border: var(--bw-signal) solid var(--edge); border-radius: var(--r-control); padding: var(--s9) var(--s11); resize: none; }
+#noteSheet textarea:focus, #noteSheet textarea:focus-visible, #squadBox:focus, #squadBox:focus-visible { outline: var(--bw-signal) solid var(--focus); outline-offset: var(--bw); }
+/* GDA-259a: the squad box fills the space above its message and Save. */
+.manyBody { flex: 1; min-height: 0; }
+#squadBox { flex: 1; min-height: var(--s96); }
 /* GDA-109: the player profile (the old hold sheet, now with the season figures). The name and Done stay put; the middle scrolls. */
 .sheet.profile { gap: 0; padding-bottom: calc(var(--s8) + env(safe-area-inset-bottom)); max-height: calc(100% - var(--sheet-top-gap) - env(safe-area-inset-top)); overflow: hidden; } /* GDA-109 / GDA-174: both sheets start near the top; the dimmed screen still shows above */
 .sheet.profile .phd { display: flex; align-items: center; gap: var(--s12); flex: none; min-height: var(--s48); }
@@ -899,7 +902,7 @@ button.tl.them { text-align: right; }
 .welcome h1 { font-size: var(--fs-big); margin: 0 0 var(--s12); font-weight: var(--bold); line-height: 1.15; }
 .welcome p { margin: 0; font-size: var(--fs-body); line-height: 1.4; }
 .wLogo { width: var(--s72); height: var(--s72); border-radius: var(--r-control); display: block; margin-bottom: var(--s24); }
-.wDemo { margin-top: var(--s32); }
+.wDemo { margin-top: var(--s24); }
 .welcome .fineprint { margin: var(--s16) 0 0; font-size: var(--fs-small); color: var(--ink); } /* GDA-253: the Home Screen line; the "How?" link ends it */
 .welcome .fineprint .elink { display: inline; width: auto; min-height: 0; margin: calc(-1 * var(--s8)) 0; padding: var(--s8) var(--s4); font-size: inherit; line-height: inherit; } /* the padding keeps the tap area, the equal negative margin keeps the line spacing normal */
 .wWho { display: flex; align-items: center; justify-content: center; gap: var(--s8); margin-bottom: var(--s12); }
@@ -930,18 +933,23 @@ button.tl.them { text-align: right; }
 .pickrow .pn .nm { margin: 0; padding: 0; text-align: left; }
 /* A tap row inside a card (.setrow.rowbtn) keeps the card's rounded edges; the › is the muted .ro. */
 .setcard > .rowbtn { border-radius: 0; }
-/* New game: the native "Game settings" fold. The summary is a normal setrow; the native marker is hidden because the row shows its own ›. */
-details.gameSettings > summary { list-style: none; cursor: pointer; }
-details.gameSettings > summary::-webkit-details-marker { display: none; }
+/* GDA-259c: the one fold pattern (native details/summary): a section caption above, then a row with the muted hint or summary at the left and a 28px ink chevron at the right. Down when closed, up when open. Used by New game "Line-up options" and the team form "More settings". */
+details.fold > summary { list-style: none; cursor: pointer; }
+details.fold > summary::-webkit-details-marker { display: none; }
+.foldHint { color: var(--muted); }
+details.fold:not(.teamMore)[open] > summary .foldHint { display: none; } /* the summary shows only while the fold is closed (GDA-224); the team form's "More settings" keeps its hint when open (GDA-259b) */
+.foldChev { flex: none; display: inline-flex; width: var(--s28); height: var(--s28); margin-left: auto; color: var(--ink); transition: transform var(--slide-time) ease-out; }
+.foldChev svg { width: 100%; height: 100%; }
+details.fold[open] > summary .foldChev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .foldChev { transition: none; } }
+/* New game: the contents are rows of the same card, a divider between them. */
 details.gameSettings > * + * { border-top: var(--bw) solid var(--line); }
-/* The muted › turns to point down while the fold is open (the only hint that it opens). */
-#gameSettingsValues > span:last-child { display: inline-block; transition: transform var(--slide-time) ease-out; }
-details.gameSettings[open] #gameSettingsValues > span:last-child { transform: rotate(90deg); }
-details.gameSettings[open] #gameSettingsValues > span:first-child { display: none; } /* GDA-224: the values summary shows only while the fold is closed */
-@media (prefers-reduced-motion: reduce) { #gameSettingsValues > span:last-child { transition: none; } }
+/* Team form: the closed row is its own card; the contents open below it as separate blocks. */
+details.teamMore > summary { background: var(--card); border-radius: var(--r-card); }
+.foldin { display: flex; flex-direction: column; gap: var(--s12); margin-top: var(--s12); }
 
 /* GDA-159: the Rotation calculator. One centred result panel (the timeline bar is full width) and four steppers in two columns. */
-.clk.bar .navGap { flex: none; width: var(--s44); height: var(--s44); }
+.clk.bar .navGap, .hdr .navGap { flex: none; width: var(--s44); height: var(--s44); }
 .calcPanel { padding: var(--s16); text-align: center; overflow: hidden; }
 .calcPanel > * + * { border-top: 0; }
 .calcFigure { font-size: var(--fs-calc); font-weight: var(--bold); line-height: 1; margin: var(--s2) 0 var(--s6); font-variant-numeric: tabular-nums; }

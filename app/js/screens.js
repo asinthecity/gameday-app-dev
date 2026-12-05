@@ -14,7 +14,7 @@ import { LIST_COLUMNS, LIST_CAPTION, listRows } from "./season-list-rules.js";
 import { AREAS, seasonKey, seasonTotals, potdListRows } from "./season-rules.js";
 import { gamesPlayed, goalDifferenceText, historyRows, resultRows, teamRecord } from "./history-rules.js";
 import { checkFormation, formatFormationDigits, formationOf, pitchRows } from "./formation-rules.js";
-import { canSaveName, initialsFor, shirtNumberOf } from "./squad-rules.js";
+import { canSaveName, initialsFor, parseSquadBox, shirtNumberOf, squadBoxButtonLabel } from "./squad-rules.js";
 import { isNewName, matching, ofOurTeam, sortedList, tidyName } from "./opposition-rules.js";
 import { clubOf, sortedClubs } from "./club-rules.js";
 import { logoOfClub, logoOfTeam } from "./club-logo-rules.js";
@@ -86,6 +86,16 @@ function h(tag, props = {}, ...children) {
 function header(title, onBack, right = null, extra = null, crest = null) {
   const back = onBack ? h("button", { class: "back", "aria-label": "Back", onclick: onBack }, icon("back")) : null;
   return h("div", { class: "hdr" }, back, crest, h("h1", {}, title), right, extra);
+}
+
+/** GDA-259b: the small "Step n of 3" label of the "Set up my team" path (the same caption style on every step), or nothing outside the path. */
+function stepLabel(state) {
+  return state.setup ? h("div", { class: "swhead", id: "stepLabel" }, `Step ${state.setup.step} of 3`) : null;
+}
+
+/** GDA-259b: the close X for steps 2 and 3 (the existing round close X). */
+function setupClose(actions) {
+  return h("button", { class: "back", id: "setupClose", "aria-label": "Close", onclick: actions.closeSetup }, icon("close"));
 }
 
 function problemLine(text) {
@@ -296,6 +306,9 @@ function logoBlock(state, actions) {
   );
 }
 
+/** GDA-259c: the fold's chevron (28px, ink): points down when closed, the stylesheet turns it up when open. Decorative; the native details announces open/closed. */
+const foldChevron = () => h("span", { class: "foldChev", "aria-hidden": "true" }, icon("chevDown"));
+
 /** Add team / Team settings (GDA-68): name, players per side, half length. */
 function teamFormScreen(state, actions) {
   const form = state.teamForm;
@@ -351,33 +364,45 @@ function teamFormScreen(state, actions) {
       h(
         "div",
         { class: "body" },
-        logoBlock(state, actions),
+        stepLabel(state),
+        state.setup ? h("p", { class: "hint", id: "setupHint" }, "Only the team name is needed.") : null,
+        // GDA-259c: only the four everyday settings show; the rest sits in the closed "More settings" fold. The fold stays in the page when closed, so Save still reads every value inside it.
         setCard(
           field("teamName", "Team name", form.values.name, form.errors.name),
           numberRow("Players per side", "size", { less: "teamSizeLess", more: "teamSizeMore", value: "teamSize" }, MIN_SIDE, MAX_SIDE, (n) => String(n)),
           numberRow("Half length", "minutes", { less: "teamMinutesLess", more: "teamMinutesMore", value: "teamMinutes" }, 1, 90, (n) => `${n} min`),
-          // GDA-220: optional Club, the phone's own select. Clubs are added in the menu; there is no "our club" tick (R-C5).
-          h("div", { class: "f" }, h("label", { for: "teamClub" }, h("span", {}, "Club")), clubSelect("teamClub", state.clubs, form.values.clubId, (id) => { form.values.clubId = id; }))
-        ),
-        // GDA-167: the usual settings a new game starts from; each can still be changed on the New game form.
-        h("div", { class: "swhead" }, "Default game settings"),
-        setCard(
-          h(
-            "div",
-            { class: "setrow" }, // label left, the two native selects right: the same row as New game
-            h("span", {}, "Rotation length"),
-            rotationPicker(defaults.rotationMinutes, defaults.rotationExtraSeconds ?? 0, MAX_ROTATION, (minutes, seconds) => {
-              defaults.rotationMinutes = minutes;
-              defaults.rotationExtraSeconds = snappedSeconds(seconds, minutes, MAX_ROTATION);
-            })
-          ),
           formationBox({ size: () => Number(form.values.size), shown: defaults.formation, disabled: false, onValid: (formation) => { defaults.formation = formation; } })
         ),
-        carryOverSwitches(defaults, false, { toggleCarryOver: (which) => { defaults[which] = !defaults[which]; } }),
-        // GDA-177: what is drawn on the pitch; the Rotation counts switch can still be changed per game on Game details.
-        setCard(
-          displaySwitch("showSeasonChart", "Season chart on line-up", defaults.showSeasonChart, () => { defaults.showSeasonChart = !defaults.showSeasonChart; }),
-          displaySwitch("showRotationCounts", "Rotation counts", defaults.showRotationCounts, () => { defaults.showRotationCounts = !defaults.showRotationCounts; })
+        h("div", { class: "swhead", id: "foldCaptionMore" }, "More settings"),
+        h(
+          "details",
+          { class: "fold teamMore", id: "moreSettings", open: !!form.moreOpen, ontoggle: (event) => { form.moreOpen = event.target.open; } },
+          h("summary", { class: "setrow", "aria-labelledby": "foldCaptionMore moreHint" }, h("span", { class: "foldHint", id: "moreHint" }, "Logo, club, rotation, switches"), foldChevron()),
+          h(
+            "div",
+            { class: "foldin" },
+            logoBlock(state, actions),
+            setCard(
+              // GDA-220: optional Club, the phone's own select. Clubs are added in the menu; there is no "our club" tick (R-C5).
+              h("div", { class: "f" }, h("label", { for: "teamClub" }, h("span", {}, "Club")), clubSelect("teamClub", state.clubs, form.values.clubId, (id) => { form.values.clubId = id; })),
+              // GDA-167: the usual settings a new game starts from; each can still be changed on the New game form.
+              h(
+                "div",
+                { class: "setrow" }, // label left, the two native selects right: the same row as New game
+                h("span", {}, "Rotation length"),
+                rotationPicker(defaults.rotationMinutes, defaults.rotationExtraSeconds ?? 0, MAX_ROTATION, (minutes, seconds) => {
+                  defaults.rotationMinutes = minutes;
+                  defaults.rotationExtraSeconds = snappedSeconds(seconds, minutes, MAX_ROTATION);
+                })
+              )
+            ),
+            carryOverSwitches(defaults, false, { toggleCarryOver: (which) => { defaults[which] = !defaults[which]; } }),
+            // GDA-177: what is drawn on the pitch; the Rotation counts switch can still be changed per game on Game details.
+            setCard(
+              displaySwitch("showSeasonChart", "Season chart on line-up", defaults.showSeasonChart, () => { defaults.showSeasonChart = !defaults.showSeasonChart; }),
+              displaySwitch("showRotationCounts", "Rotation counts", defaults.showRotationCounts, () => { defaults.showRotationCounts = !defaults.showRotationCounts; })
+            )
+          )
         ),
         adding ? null : h("p", { class: "hint" }, "Size, half length and default game settings apply to new games only. Existing games keep theirs."),
         problemLine(state.problem),
@@ -628,7 +653,8 @@ function squadScreen(state, actions) {
     nodes: [
       header(`Squad (${state.players.length})`, actions.goHome),
       h("div", { class: "list" }, ...rows),
-      h("div", { class: "acts" }, h("button", { class: "btn pri", onclick: actions.addFromSquad }, "+ Add player")),
+      // GDA-259a: Main + Secondary pair (the existing .acts .pair): Add several opens the squad box.
+      h("div", { class: "acts" }, h("div", { class: "pair" }, h("button", { class: "btn", id: "addSeveral", onclick: actions.addSeveralFromSquad }, "Add several"), h("button", { class: "btn pri", onclick: actions.addFromSquad }, "+ Add player"))),
     ],
   };
 }
@@ -661,6 +687,36 @@ function addScreen(state, actions) {
     nodes: [
       header("Add player", actions.leaveAdd),
       h("div", { class: "body" }, ...nameForm("", "", actions.saveNew), problemLine(state.problem)),
+    ],
+  };
+}
+
+/**
+ * GDA-259a: "Add several players": one native multi-line box, one name per line. The Save button shows the count as the
+ * box changes; the message sits under the box, above Save, so it stays in view with the keyboard up.
+ * `onSave` is given by the caller, so the same screen can serve any team.
+ */
+function addManyScreen(state, actions) {
+  const save = h("button", { class: "btn pri", id: "saveMany", onclick: actions.saveMany }, "Save");
+  const box = h("textarea", {
+    id: "squadBox",
+    "aria-label": "First names, one per line",
+    autocomplete: "off",
+    autocapitalize: "words",
+    autocorrect: "off",
+    spellcheck: "false",
+    oninput: () => {
+      save.textContent = squadBoxButtonLabel(parseSquadBox(box.value).length);
+    },
+  });
+  box.value = state.manyDraft ?? "";
+  save.textContent = squadBoxButtonLabel(parseSquadBox(box.value).length);
+  return {
+    fixed: true, // The box fills the space; Save stays on screen with the keyboard up.
+    nodes: [
+      state.setup ? h("div", { class: "hdr" }, h("span", { class: "navGap" }), h("h1", {}, "Add players"), setupClose(actions)) : header("Add players", actions.leaveAdd),
+      h("div", { class: "body manyBody" }, stepLabel(state), h("p", { class: "hint", id: "manyHint" }, "One first name per line. You can paste a list."), box, problemLine(state.problem)),
+      h("div", { class: "acts" }, save),
     ],
   };
 }
@@ -1004,7 +1060,7 @@ function createGameScreen(state, actions) {
   // The muted › is its own child so the stylesheet can turn it to point down while the fold is open.
   const summaryText = document.createTextNode("");
   // The values are in their own first span so the stylesheet can hide them while the fold is open (GDA-224); the › is the last span.
-  const summary = h("span", { class: "ro", id: "gameSettingsValues" }, h("span", {}, summaryText), " ", h("span", {}, "\u203a"));
+  const summary = h("span", { class: "foldHint", id: "gameSettingsValues" }, summaryText);
   const showSummary = () => {
     summaryText.data = `${form.formation} \u00b7 ${form.halfMinutes} min`; // GDA-159: formation and half length only; Rotation length now sits above the fold
   };
@@ -1014,8 +1070,8 @@ function createGameScreen(state, actions) {
   const fieldRowEl = fieldRow(form, state, onChange);
   const settingsEl = h(
             "details",
-            { class: "gameSettings", id: "gameSettings", open: !!state.gameSettingsOpen, ontoggle: (event) => { state.gameSettingsOpen = event.target.open; } },
-            h("summary", { class: "setrow" }, h("span", {}, "Line-up options"), summary),
+            { class: "fold gameSettings", id: "gameSettings", open: !!state.gameSettingsOpen, ontoggle: (event) => { state.gameSettingsOpen = event.target.open; } },
+            h("summary", { class: "setrow", "aria-labelledby": "foldCaptionLineup gameSettingsValues" }, summary, foldChevron()),
             // GDA-127: the first game's shape, starting from the team's last-used one; never read-only here.
             formationBox({ size: form.playersPerSide, shown: form.formation, disabled: false, onValid: (formation) => { form.formation = formation; showSummary(); } }),
             // GDA-22: the half length is the team's, fixed for this game. Shown so it is not a surprise.
@@ -1041,14 +1097,19 @@ function createGameScreen(state, actions) {
   );
   const calcRowEl = calcRow(() => actions.openRotCalc("createGame"));
   const rotNoteEl = form.rotationNote ? h("div", { class: "ro", id: "rotNote" }, form.rotationNote) : null;
-  byeHidden.push(kickOffRow, venueRow, fieldRowEl, rotationEl, calcRowEl, settingsEl, ...(rotNoteEl ? [rotNoteEl] : []));
+  const foldCaption = h("div", { class: "swhead", id: "foldCaptionLineup" }, "Line-up options");
+  const foldCard = setCard(settingsEl);
+  byeHidden.push(kickOffRow, venueRow, fieldRowEl, rotationEl, calcRowEl, foldCaption, foldCard, ...(rotNoteEl ? [rotNoteEl] : []));
   syncBye();
   return {
     nodes: [
-      h("div", { class: "clk bar ctr" }, arrowButton("back", actions.leaveCreateGame), h("h1", {}, "New game"), nextArrow),
+      state.setup
+        ? h("div", { class: "clk bar ctr" }, h("span", { class: "navGap" }), h("h1", {}, "New game"), setupClose(actions)) // GDA-259b: close only, no back and no forward arrow
+        : h("div", { class: "clk bar ctr" }, arrowButton("back", actions.leaveCreateGame), h("h1", {}, "New game"), nextArrow),
       h(
         "div",
         { class: "body" },
+        stepLabel(state),
         setCard(
           detailField(form, "date", "Date", { type: "date" }, onChange),
           kickOffRow,
@@ -1057,10 +1118,10 @@ function createGameScreen(state, actions) {
           fieldRowEl,
           rotationEl,
           calcRowEl,
-          // GDA-168/220 fix-up: Formation, Half length and the two carry-over switches fold into one native
-          // details row that shows its values, so Create game sits on screen at 393 x 660. It opens in place.
-          settingsEl
         ),
+        // GDA-259c: the fold pattern: caption above, then the row with the closed summary and a chevron (native details, opens in place).
+        foldCaption,
+        foldCard,
         rotNoteEl,
         make,
         missingLine,
@@ -3175,6 +3236,7 @@ const SCREENS = {
   opposition: oppositionScreen,
   club: clubScreen,
   add: addScreen,
+  addMany: addManyScreen,
   edit: editScreen,
   createGame: createGameScreen,
   newGame: newGameScreen,

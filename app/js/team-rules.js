@@ -32,7 +32,8 @@ export const UPGRADE_FAILED_MESSAGE =
 
 // ---- Several teams (GDA-68) ----
 
-import { anyInProgress, blankGameForm, clampRotation, ROTATION_MINUTES } from "./game-rules.js";
+import { anyInProgress, blankGameForm, clampRotation, MAX_ROTATION, MIN_ROTATION, ROTATION_MINUTES } from "./game-rules.js";
+import { calcResult, outfieldOf } from "./rotation-calc-rules.js";
 import { evenSplit, firstFormationFor, fitsTeam, startingFormation } from "./formation-rules.js";
 
 export const MIN_SIDE = 5;
@@ -209,4 +210,24 @@ export function teamFormValues(team) {
   return team
     ? { name: team.name, size: String(team.playersPerSide), minutes: String(team.halfMinutes), defaults, clubId: team.clubId ?? null } // GDA-220: Club
     : { name: "", size: "9", minutes: "25", defaults, clubId: null };
+}
+
+/**
+ * GDA-259b (B4a): the Rotation length a brand-new team gets once its squad is saved, from the rotation calculator's own sum
+ * (half = Half length, outfield = the Formation's outfield players, subs = squad less Players per side, one turn each).
+ * Finishes with { rotationMinutes, rotationExtraSeconds } kept inside the picker's range, or null when there is no bench
+ * (the 6 min default then stays).
+ */
+export function rotationFromSquad(team, squadSize) {
+  const subs = squadSize - team.playersPerSide;
+  if (!(subs > 0)) {
+    return null;
+  }
+  const result = calcResult({ half: team.halfMinutes, outfield: outfieldOf(startingFormation(team)), subs, turns: 1 });
+  if (result.none) {
+    return null;
+  }
+  const top = Math.max(MIN_ROTATION, Math.min(MAX_ROTATION, team.halfMinutes));
+  const seconds = Math.max(MIN_ROTATION * 60, Math.min(top * 60, result.length));
+  return { rotationMinutes: Math.floor(seconds / 60), rotationExtraSeconds: seconds % 60 };
 }

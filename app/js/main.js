@@ -77,14 +77,15 @@ import { addFieldByHand, removeField, renameField } from "./field-rules.js";
 import { loadLogos, removeLogo, saveLogo } from "./logo-store.js";
 import { loadClubLogos, saveClubLogos } from "./club-logo-store.js";
 import { logoForOpposition, renamedClubLogo, withClubLogo, withoutClubLogo } from "./club-logo-rules.js";
-import { NUMBER_PROBLEM, cleanName, duplicateNameMessage, parseShirtNumber } from "./squad-rules.js";
-import { addPlayer, loadSquad, removePlayer, renamePlayer } from "./squad-store.js";
+import { EMPTY_BOX_PROBLEM, NUMBER_PROBLEM, cleanName, duplicateNameMessage, parseShirtNumber, parseSquadBox, squadBoxProblem } from "./squad-rules.js";
+import { addPlayer, addPlayers, loadSquad, removePlayer, renamePlayer } from "./squad-store.js";
+import { rotationFromSquad } from "./team-rules.js";
 import { addTeam, archiveTeam, bringBackTeam, deleteTeam, loadTeams, switchTeam, updateTeam } from "./team-store.js";
 import { rememberFirstTeamId, canSwitchTeams, cleanTeamForm, deleteRefusal, newGameFormFor, teamFormValues, teamValuesToSave } from "./team-rules.js";
 import { applyUpdate, currentUpdateNotice, startUpdates } from "./updates.js";
 import { loadSeen, loadTourOff, restartTour, runFirstOpen, saveSeen, saveTourOff } from "./tour-store.js"; // GDA-212: the App tour
 import { openFeedback } from "./feedback.js"; // GDA-216
-import { metaWithFlag, withSeen } from "./tour-rules.js";
+import { metaWithFlag, TIP_COUNT, withSeen } from "./tour-rules.js";
 import { drawTip, drawWelcome } from "./tips.js";
 
 const SAVE_PROBLEM = "That did not save. Please try again.";
@@ -170,6 +171,8 @@ const state = {
   deleteId: null, // The not-started game being asked about ("Delete?"). Never saved.
   updateNotice: currentUpdateNotice(),
   tourOff: false, // GDA-212: the coach chose "Explore on my own": no tips until App tour (saved, meta "tourOff").
+  setup: null, // GDA-259b: the "Set up my team" path: { step: 1 | 2 | 3 } while on it, else null. Never saved.
+  tourEnd: false, // GDA-259b: the card at the end of the App tour is showing
   welcomeOpen: false, // GDA-212: the full-screen welcome is showing (first open, or App tour). Never saved: it shows once.
   tourSeen: [], // GDA-212: the tip numbers closed with Got it (saved on the phone, meta "tourSeen").
 };
@@ -250,6 +253,64 @@ function drawKeepingTypedTeamName() {
   draw();
 }
 
+/** GDA-259b step 1 to 2: saves the new team (made current), then shows the squad box. A failed save keeps the form. */
+async function saveSetupTeamThenStep2(save) {
+  saving = true;
+  try {
+    await save(); // a logo that could not be saved is already logged by applyLogo; the team is kept
+    await loadEverything();
+    saving = false;
+    state.teamForm = null;
+    state.setup = { step: 2 };
+    state.addCameFrom = "home";
+    state.manyDraft = "";
+    goTo("addMany");
+    document.getElementById("squadBox")?.focus();
+  } catch (error) {
+    console.warn("Team change failed", error);
+    saving = false;
+    state.problem = SAVE_PROBLEM;
+    draw();
+  }
+}
+
+/**
+ * GDA-259b step 2 to 3: saves the whole box (all or nothing), then sets the team's Rotation length once from the squad (B4a),
+ * then opens the New game form for the new team. If only the rotation write fails the players are kept and the 6 min default stays.
+ */
+async function saveSetupSquadThenStep3(names) {
+  saving = true;
+  try {
+    await addPlayers(db, names, state.currentTeamId, state.firstTeamId);
+  } catch (error) {
+    console.warn("Save failed", error);
+    saving = false;
+    state.problem = SAVE_PROBLEM;
+    drawKeepingTypedName();
+    return;
+  }
+  try {
+    state.players = await squadNow();
+    const rotation = rotationFromSquad(currentTeam(), state.players.length);
+    if (rotation) {
+      try {
+        await updateTeam(db, state.currentTeamId, rotation);
+        state.teams = state.teams.map((t) => (t.id === state.currentTeamId ? { ...t, ...rotation } : t));
+      } catch (error) {
+        console.warn("Rotation length not set", error);
+      }
+    }
+    saving = false;
+    state.form = newGameFormFor(currentTeam());
+    state.gameSettingsOpen = false;
+    state.setup = { step: 3 }; // set first: createGame is on the path, so goTo keeps it
+    goTo("createGame");
+  } catch (error) {
+    saving = false;
+    showCannotOpen(error);
+  }
+}
+
 /** Saves a team change, reloads everything, then shows Home. A failed save shows a message and keeps the form. */
 async function saveTeamThenHome(save) {
   saving = true;
@@ -309,10 +370,16 @@ function draw() {
   drawTip(state, actions); // GDA-212: at most one tip, only on the Demo team; it changes no data
 }
 
+/** GDA-259b: the screens the "Set up my team" path uses (the rotation calculator is opened from step 3 and comes back to it). */
+const SETUP_SCREENS = ["teamForm", "addMany", "createGame", "rotCalc"];
+
 function goTo(screen) {
   // GDA-246: drop the focus (and its typing undo memory) so iPhone Shake to Undo never offers "Undo Typing" on the next screen.
   document.activeElement?.blur();
   state.screen = screen;
+  if (!SETUP_SCREENS.includes(screen)) {
+    state.setup = null; // leaving the path (its three screens and the calculator) ends it
+  }
   state.listView = false; // GDA-48: a screen always opens on the Pitch
   state.listTab = "game";
   if (screen === "home") {
@@ -425,6 +492,11 @@ async function refuseDuplicate(name, exceptId) {
 
 /** Redraws the add or edit screen without losing what is typed in the name box. */
 function drawKeepingTypedName() {
+  if (state.screen === "addMany") {
+    state.manyDraft = document.getElementById("squadBox").value; // GDA-259a: the list stays as typed
+    draw();
+    return;
+  }
   const typed = document.getElementById("nm").value;
   const typedNumber = document.getElementById("num").value; // GDA-73: a refused number stays in its box
   draw();
@@ -1086,8 +1158,58 @@ const actions = {
   }),
   addFromHome: tap(() => {
     listScroll = 0;
-    openAdd("home");
+    openAddMany("home"); // GDA-259a: Home's "+ Add players" opens the squad box
   }),
+  addSeveralFromSquad: tap(() => {
+    rememberListScroll();
+    openAddMany("squad");
+  }),
+  // GDA-259a: saves the whole box for the current team, all or nothing.
+  saveMany: tap(async () => {
+    if (saving) return;
+    const names = parseSquadBox(document.getElementById("squadBox").value);
+    if (names.length === 0) {
+      state.problem = EMPTY_BOX_PROBLEM;
+      drawKeepingTypedName();
+      return;
+    }
+    saving = true; // Held while checking so two quick taps cannot both pass the check.
+    let message;
+    try {
+      message = squadBoxProblem(names, await squadNow());
+    } finally {
+      saving = false;
+    }
+    if (message) {
+      state.problem = message;
+      drawKeepingTypedName();
+      return;
+    }
+    if (state.setup) {
+      saveSetupSquadThenStep3(names);
+      return;
+    }
+    saveThenShowSquad(() => addPlayers(db, names, state.currentTeamId, state.firstTeamId));
+  }),
+  // ---- "Set up my team" (GDA-259b) ----
+  // Starts the path: step 1 is the Add team form. The Demo team and the tour are not touched.
+  setupTeam: tap(() => {
+    state.welcomeOpen = false;
+    state.tourEnd = false;
+    state.topMenuOpen = false;
+    state.teamForm = { mode: "add", values: teamFormValues(null), errors: {} };
+    state.setup = { step: 1 };
+    goTo("teamForm");
+  }),
+  // The X on steps 2 and 3: Home with the new team current. What is saved stays; nothing else is written.
+  closeSetup: tap(() => {
+    state.form = null;
+    goTo("home");
+  }),
+  tourEndDone: () => {
+    state.tourEnd = false;
+    draw();
+  },
   addFromSquad: tap(() => {
     rememberListScroll();
     openAdd("squad");
@@ -1163,6 +1285,7 @@ const actions = {
     // (rotation, Formation, the two carry-overs). A rotation longer than the half is lowered, with a note.
     state.form = newGameFormFor(currentTeam());
     state.gameSettingsOpen = false; // the Game settings fold starts closed each time
+    state.setup = null; // the normal New game; the path opens its own (openSetupStep3)
     goTo("createGame");
   }),
   leaveCreateGame: tap(() => {
@@ -1663,8 +1786,9 @@ const actions = {
     }
   },
   // Got it: the tip is closed and marked seen. It only ever writes the seen list, never team, player or game data.
-  tipGotIt: async (n) => {
+  tipGotIt: async (n, skipEnd = false) => {
     state.tourSeen = withSeen(state.tourSeen, n);
+    state.tourEnd = n === TIP_COUNT && !skipEnd; // GDA-259b: after the last tip, the end-of-tour card offers "Set up my team"
     draw(); // closes it at once, even if saving the mark fails (it then shows again next time)
     try {
       await saveSeen(db, state.tourSeen);
@@ -1730,10 +1854,12 @@ const actions = {
     if (!canSwitchTeams(state.games)) {
       return;
     }
+    state.setup = null;
     state.teamForm = { mode: "add", values: teamFormValues(null), errors: {} };
     goTo("teamForm");
   }),
   openTeamSettings: tap(() => {
+    state.setup = null;
     state.teamForm = { mode: "edit", values: teamFormValues(currentTeam()), errors: {} };
     goTo("teamForm");
   }),
@@ -1761,7 +1887,11 @@ const actions = {
       return;
     }
     const logo = state.teamForm.logo; // undefined = unchanged, a picture, or null = remove
-    if (state.teamForm.mode === "add") {
+    if (state.teamForm.mode === "add" && state.setup) {
+      // GDA-259b step 1: the team is saved and made current, then step 2 (the squad box). Closing later keeps this team.
+      const toSave = { ...teamValuesToSave(cleaned.values, typed.defaults, null), clubId: typed.clubId };
+      saveSetupTeamThenStep2(async () => applyLogo(await addTeam(db, toSave), logo));
+    } else if (state.teamForm.mode === "add") {
       const toSave = { ...teamValuesToSave(cleaned.values, typed.defaults, null), clubId: typed.clubId };
       saveTeamThenHome(async () => applyLogo(await addTeam(db, toSave), logo));
     } else {
@@ -1966,6 +2096,15 @@ document.addEventListener("click", (event) => {
     lineUpRules.tapped(spot);
   }
 });
+
+/** GDA-259a: opens the squad box (an empty one) for the current team. */
+function openAddMany(cameFrom) {
+  state.addCameFrom = cameFrom;
+  state.manyDraft = "";
+  goTo("addMany");
+  // Inside the tap itself, because iPhones open the keyboard only during a tap.
+  document.getElementById("squadBox").focus();
+}
 
 function openAdd(cameFrom) {
   state.addCameFrom = cameFrom;

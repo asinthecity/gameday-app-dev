@@ -999,3 +999,145 @@ details.teamMore > summary { background: var(--card); border-radius: var(--r-car
 #aboutText { margin: 0; line-height: 1.4; }
 .fineprint:empty::before { content: "\00a0"; } /* an empty line still holds its height (GDA-254), so nothing moves when text appears */
 .fineprint { margin: 0 var(--s8); font-size: var(--fs-small); color: var(--muted); text-align: center; }
+
+/* ---- Intro cards (GDA-260): the swipeable picture tour opened by the welcome's "Take a tour". Drawn pictures only, no live data. ---- */
+.ic-root { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 46; background: var(--page); --ic-loop: 6s; }
+.ic-hide { display: none !important; }
+/* carousel (native scroll-snap: swipe works without script) */
+.ic-car { position: absolute; inset: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.ic-car::-webkit-scrollbar { display: none; }
+.ic-card { flex: 0 0 100%; scroll-snap-align: start; display: flex; flex-direction: column; box-sizing: border-box; padding: var(--s12) var(--s16) 116px; }
+.ic-card.last { padding-bottom: 180px; }
+.ic-stagebox { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.ic-sw { position: relative; flex: none; }
+.ic-text { text-align: center; padding-top: var(--s8); }
+.ic-text h1 { font-size: var(--fs-title); font-weight: var(--bold); margin: 0 0 var(--s4); line-height: 1.2; }
+.ic-text p { margin: 0 0 var(--s4); font-size: var(--fs-body); line-height: 1.35; }
+.ic-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 var(--s16) var(--s16); display: flex; flex-direction: column; gap: var(--s10); }
+.ic-dots { display: flex; justify-content: center; }
+.ic-dot { width: var(--s44); height: var(--s28); background: transparent; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ic-dot::before { content: ""; width: var(--s8); height: var(--s8); border-radius: var(--r-round); background: var(--edge); }
+.ic-dot[aria-current="true"]::before { background: var(--brand-bright); width: var(--s20); border-radius: var(--s4); } /* the current dot is longer, not only a different colour */
+.ic-skiprow { display: flex; gap: var(--s10); }
+.ic-skip { flex: 0 0 30%; }
+/* ---- stage: the game screen at its real width (393), scaled down by the script ---- */
+.ic-st { position: absolute; left: 0; top: 0; width: 393px; transform-origin: 0 0; --dots-hang: var(--s14); background: var(--page); border-radius: var(--r-card); overflow: hidden; font-size: var(--fs-body); }
+.ic-hd { position: absolute; left: 0; top: 0; width: 393px; height: 74px; box-sizing: border-box; background: var(--grad-hero); border-radius: var(--r-hero); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+.ic-hd.slim { height: 52px; padding: 0 16px; }
+.ic-hd.slim .back { width: 36px; height: 36px; }
+.ic-hd.slim .ic-gb { width: 36px; height: 36px; }
+.ic-hd.slim .ic-clock { font-size: var(--fs-big); width: 90px; }
+.ic-half { width: 44px; text-align: center; font-size: var(--fs-small); font-weight: var(--bold); line-height: var(--s14); letter-spacing: var(--tracking-caps); }
+.ic-clock { width: var(--clock-w); text-align: center; font-size: var(--fs-clock); font-weight: var(--bold); font-variant-numeric: tabular-nums; }
+.ic-gb { width: 44px; height: 44px; border-radius: var(--r-round); background: var(--ink); color: var(--card); display: flex; align-items: center; justify-content: center; }
+.ic-gb svg { width: var(--s20); height: var(--s20); }
+.back.off { background: var(--back-fill-off); }
+.ic-title { flex: 1; text-align: center; font-size: var(--fs-title); font-weight: var(--bold); text-transform: uppercase; letter-spacing: var(--tracking-caps); padding-right: 52px; }
+.ic-sr { position: absolute; left: 12px; top: 80px; width: 369px; height: 44px; box-sizing: border-box; background: var(--card); border-radius: var(--r-card); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--s12); }
+.ic-sr img { width: 28px; height: 28px; display: block; }
+.ic-sa { width: 32px; height: 32px; border-radius: var(--r-round); background: var(--btn); display: flex; align-items: center; justify-content: center; font-size: var(--fs-small); font-weight: var(--bold); }
+.ic-sw3 { position: relative; width: 84px; height: 40px; }
+.ic-sw3 .score { position: absolute; left: 0; right: 0; top: 0; justify-content: center; opacity: 0; }
+.ic-pitch { position: absolute !important; left: 12px; width: 369px; height: 320px; }
+.ic-lst { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; border-radius: var(--r-round); background: var(--card); display: flex; align-items: center; justify-content: center; z-index: 6; }
+.ic-lst svg { width: var(--s20); height: var(--s20); }
+.ic-pl { position: absolute; width: 52px; height: 52px; }
+.ic-pl .av, .ic-bp .av { overflow: hidden; }
+.ic-nm { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: var(--s2); font-size: var(--fs-body); font-weight: var(--bold); line-height: var(--s16); white-space: nowrap; text-shadow: var(--name-glow); }
+.ic-empty { position: absolute; width: 52px; height: 52px; box-sizing: border-box; border-radius: var(--r-round); border: 2px dashed var(--muted); outline: 3px solid var(--card); outline-offset: -2px; }
+.ic-panel { position: absolute; left: 12px; width: 369px; background: var(--card); border-radius: var(--r-card); }
+.ic-lbl { position: absolute; left: 16px; font-size: var(--fs-small); font-weight: var(--bold); letter-spacing: var(--tracking-caps); color: var(--muted); }
+.ic-bp { position: absolute; width: 46px; height: 46px; }
+.ic-bp.sm { width: 44px; height: 44px; }
+.ic-bp .ic-nm { text-shadow: none; }
+.ic-tm { position: absolute; right: -14px; top: -6px; background: var(--card); border: var(--bw) solid var(--edge); border-radius: var(--r-pill); padding: 0 var(--s6); font-size: var(--fs-small); font-weight: var(--bold); line-height: var(--s16); z-index: 2; }
+.ic-ov, .ic-lay { position: absolute; left: 0; top: 0; width: 393px; height: 600px; }
+.ic-ov { z-index: 8; pointer-events: none; }
+.ic-ov svg { position: absolute; left: 0; top: 0; }
+.ic-ov line { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 3 4; }
+.ic-x { position: absolute; width: 24px; height: 24px; box-sizing: border-box; border-radius: var(--r-round); background: var(--card); border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; }
+.ic-x svg { width: 12px; height: 12px; }
+.ic-off { position: absolute; background: var(--tag-off); color: var(--card); font-size: var(--fs-small); font-weight: var(--bold); line-height: var(--s16); padding: 0 var(--s8); border-radius: var(--r-tag); }
+.ic-rg { position: absolute; width: 54px; height: 54px; box-sizing: border-box; border-radius: var(--r-round); border: 2px solid var(--tag-off); }
+.ic-bd { position: absolute; transform: translateX(-50%); }
+.ic-call { position: absolute; width: 30px; height: 30px; border-radius: var(--r-round); box-shadow: 0 0 0 3px var(--brand-bright); z-index: 9; pointer-events: none; }
+.ic-drag { position: absolute; width: 46px; height: 46px; opacity: 0; z-index: 9; pointer-events: none; animation: ic-dr var(--ic-loop) ease-in-out infinite; }
+.ic-drag .av { border: var(--s3) solid var(--card); box-shadow: 0 var(--s3) var(--s8) var(--shadow); overflow: hidden; }
+.ic-drag i, .ic-fing { position: absolute; width: var(--s22); height: var(--s22); border-radius: var(--r-round); background: var(--tip-finger); }
+.ic-drag i { left: 30%; top: 30%; transform: translate(var(--s4), var(--s6)); }
+.ic-fing { opacity: 0; z-index: 12; }
+.ic-pitch .pill { animation-duration: var(--ic-loop); animation-iteration-count: infinite; }
+/* card 4 options: A dims everything but the Swap button (the tips' spotlight), B pulses a ring round it */
+.ic-pulse { position: absolute; z-index: 11; width: 70px; height: 70px; box-sizing: border-box; border-radius: var(--r-round); border: 3px solid var(--brand-bright); opacity: 0; pointer-events: none; animation: ic-p9 var(--ic-loop) infinite; }
+.ic-ft { position: absolute; left: 0; top: 0; width: 393px; height: 450px; background: var(--page); }
+.ic-card2 { position: absolute; left: 12px; width: 369px; box-sizing: border-box; background: var(--card); border-radius: var(--r-card); }
+.ic-row2 { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--s16); height: 40px; }
+.ic-ico { width: var(--s16); height: var(--s16); vertical-align: middle; margin: 0 var(--s6); }
+.ic-muted { color: var(--muted); }
+.ic-tabs { display: flex; height: 36px; border-bottom: var(--bw) solid var(--line); }
+.ic-tabs span { flex: 1; text-align: center; line-height: 34px; color: var(--muted); }
+.ic-tabs span.on { color: var(--ink); font-weight: var(--bold); border-bottom: var(--bw-signal) solid var(--ink); }
+.ic-tile { position: absolute; width: 117px; height: 100px; box-sizing: border-box; background: var(--card); border-radius: var(--r-card); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s6); font-weight: var(--bold); }
+.ic-tile img { width: 52px; height: 52px; border-radius: var(--r-round); display: block; }
+.ic-sw2 { position: relative; width: 120px; height: 24px; text-align: right; }
+.ic-sw2 span { position: absolute; right: 0; top: 0; line-height: 40px; height: 24px; opacity: 0; }
+/* card 6 pictures */
+.ic-pn { position: absolute; top: 0; width: 186px; height: 220px; box-sizing: border-box; background: var(--card); border-radius: var(--r-card); box-shadow: var(--shadow-card); overflow: hidden; }
+.ic-pn .ic-lbl { top: 10px; left: 12px; }
+.ic-bar { position: absolute; left: 10px; right: 10px; height: 36px; border-radius: var(--r-pill); background: var(--btn); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--s12); }
+.ic-bar svg { width: var(--s20); height: var(--s20); color: var(--ink); }
+.ic-bar .ic-url { flex: 1; text-align: center; font-size: var(--fs-small); color: var(--muted); }
+.ic-row3 { position: absolute; left: 10px; right: 10px; height: 36px; border-radius: var(--r-tag); background: var(--page); display: flex; align-items: center; gap: var(--s8); padding: 0 var(--s10); font-size: var(--fs-small); box-sizing: border-box; opacity: 0; }
+.ic-row3 svg { width: var(--s16); height: var(--s16); flex: none; }
+.ic-rg3 { position: absolute; border-radius: var(--r-round); box-shadow: 0 0 0 3px var(--brand-bright); opacity: 0; width: 34px; height: 34px; }
+.ic-rg3.sq { border-radius: var(--r-tag); width: auto; height: 40px; left: 6px; right: 6px; }
+
+@keyframes ic-dr { 0% { opacity: 0; transform: translate(0, 0) scale(1); } 8% { opacity: 1; transform: translate(0, 0) scale(1); } 16% { opacity: 1; transform: translate(0, -4px) scale(1.15); } 44% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1.15); } 50% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); } 100% { opacity: 0; } }
+@keyframes ic-late { 0%, 48% { opacity: 0; } 50%, 90% { opacity: 1; } 94%, 100% { opacity: 0; } }
+@keyframes ic-early { 0%, 48% { opacity: 1; } 50%, 90% { opacity: 0; } 94%, 100% { opacity: 1; } }
+/* card 2, one swaps loop (9.6 s): drag Jack (2-12%), drag Kai (14-25%), the Swap button counts 0:05 to 0:01 (0-46%), turns pink DUE and pulses (46-66%), a finger taps (56-66%), both swaps happen (66%), the result is held to 98% */
+@keyframes ic-d1 { 0%, 2% { opacity: 0; transform: translate(0, 0) scale(1); } 4% { opacity: 1; transform: translate(0, 0) scale(1); } 6% { opacity: 1; transform: translate(0, -4px) scale(1.15); } 11% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1.15); } 13%, 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); } }
+@keyframes ic-d2 { 0%, 14% { opacity: 0; transform: translate(0, 0) scale(1); } 16% { opacity: 1; transform: translate(0, 0) scale(1); } 18% { opacity: 1; transform: translate(0, -4px) scale(1.15); } 23% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1.15); } 25%, 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); } }
+@keyframes ic-o1 { 0%, 12.9% { opacity: 0; } 13%, 65.9% { opacity: 1; } 66%, 100% { opacity: 0; } }
+@keyframes ic-o2 { 0%, 25.9% { opacity: 0; } 26%, 65.9% { opacity: 1; } 66%, 100% { opacity: 0; } }
+@keyframes ic-bef { 0%, 65.9% { opacity: 1; } 66%, 97.9% { opacity: 0; } 98%, 100% { opacity: 1; } }
+@keyframes ic-aft { 0%, 65.9% { opacity: 0; } 66%, 97.9% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@keyframes ic-w0 { 0%, 9.19% { opacity: 1; } 9.2%, 100% { opacity: 0; } }
+@keyframes ic-w1 { 0%, 9.19% { opacity: 0; } 9.2%, 18.39% { opacity: 1; } 18.4%, 100% { opacity: 0; } }
+@keyframes ic-w2 { 0%, 18.39% { opacity: 0; } 18.4%, 27.59% { opacity: 1; } 27.6%, 100% { opacity: 0; } }
+@keyframes ic-w3 { 0%, 27.59% { opacity: 0; } 27.6%, 36.79% { opacity: 1; } 36.8%, 100% { opacity: 0; } }
+@keyframes ic-w4 { 0%, 36.79% { opacity: 0; } 36.8%, 45.99% { opacity: 1; } 46%, 100% { opacity: 0; } }
+@keyframes ic-due9 { 0%, 45.99% { opacity: 0; } 46%, 65.9% { opacity: 1; } 66%, 100% { opacity: 0; } }
+@keyframes ic-und { 0%, 65.9% { opacity: 0; } 66%, 97.9% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@keyframes ic-p9 { 0%, 45.9% { opacity: 0; transform: scale(1); } 46% { opacity: .9; transform: scale(1); } 52% { opacity: 0; transform: scale(1.5); } 52.1% { opacity: .9; transform: scale(1); } 58% { opacity: 0; transform: scale(1.5); } 58.1% { opacity: .9; transform: scale(1); } 65% { opacity: 0; transform: scale(1.5); } 100% { opacity: 0; } }
+@keyframes ic-t9 { 0%, 55.9% { opacity: 0; transform: scale(1); } 57% { opacity: 1; transform: scale(1); } 61% { opacity: 1; transform: scale(.7); } 65.9% { opacity: 1; transform: scale(.7); } 66%, 100% { opacity: 0; transform: scale(1); } }
+/* card 3, goals (6 s): game screen, tap the score, Who scored? with a player tapped, back to the game with 1-0. Clean cuts, never two at once */
+@keyframes ic-gA1 { 0%, 18.9% { opacity: 1; } 19%, 99.9% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes ic-gW { 0%, 18.9% { opacity: 0; } 19%, 59.9% { opacity: 1; } 60%, 100% { opacity: 0; } }
+@keyframes ic-gA2 { 0%, 59.9% { opacity: 0; } 60%, 97.9% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@keyframes ic-tS { 0%, 7% { opacity: 0; transform: scale(1); } 9% { opacity: 1; } 13% { opacity: 1; transform: scale(.7); } 17%, 100% { opacity: 0; transform: scale(1); } }
+@keyframes ic-tW { 0%, 29% { opacity: 0; transform: scale(1); } 31% { opacity: 1; } 36% { opacity: 1; transform: scale(.7); } 41%, 100% { opacity: 0; transform: scale(1); } }
+@keyframes ic-sel { 0%, 35.9% { box-shadow: none; } 36%, 59.9% { box-shadow: 0 0 0 3px var(--brand-bright); } 60%, 100% { box-shadow: none; } }
+@keyframes ic-fl { 0%, 59.9% { background: var(--card); } 60%, 68% { background: var(--late); } 85%, 100% { background: var(--card); } }
+/* card 1 (9 s): George is dragged on (5-22%), then Ethan and Harry swap places (36-52%) */
+@keyframes ic-c1 { 0%, 3% { opacity: 0; transform: translate(0, 0) scale(1); } 5% { opacity: 1; transform: translate(0, 0) scale(1); } 7% { opacity: 1; transform: translate(0, -4px) scale(1.15); } 20% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1.15); } 22%, 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); } }
+@keyframes ic-c2 { 0%, 34% { opacity: 0; transform: translate(0, 0) scale(1); } 36% { opacity: 1; transform: translate(0, 0) scale(1); } 38% { opacity: 1; transform: translate(0, -4px) scale(1.15); } 50% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1.15); } 52%, 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); } }
+@keyframes ic-gs { 0%, 21.9% { opacity: 0; } 22%, 97.9% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@keyframes ic-gh { 0%, 21.9% { opacity: 1; } 22%, 97.9% { opacity: 0; } 98%, 100% { opacity: 1; } }
+@keyframes ic-b1 { 0%, 51.9% { opacity: 1; } 52%, 97.9% { opacity: 0; } 98%, 100% { opacity: 1; } }
+@keyframes ic-a1 { 0%, 51.9% { opacity: 0; } 52%, 97.9% { opacity: 1; } 98%, 100% { opacity: 0; } }
+/* card 4, Full Time (6 s): Player of the day is picked, then End game and save is tapped and held */
+@keyframes ic-ch4 { 0%, 30% { opacity: 1; } 31%, 99.9% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes ic-po4 { 0%, 30% { opacity: 0; } 31%, 97.9% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@keyframes ic-tP4 { 0%, 21% { opacity: 0; transform: scale(1); } 23% { opacity: 1; } 28% { opacity: 1; transform: scale(.7); } 31%, 100% { opacity: 0; transform: scale(1); } }
+@keyframes ic-tE4 { 0%, 53% { opacity: 0; transform: scale(1); } 56% { opacity: 1; } 62% { opacity: 1; transform: scale(.7); } 78% { opacity: 1; transform: scale(.7); } 80%, 100% { opacity: 0; transform: scale(1); } }
+@keyframes ic-st1 { 0%, 4% { opacity: 0; } 8%, 44% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes ic-st2 { 0%, 50% { opacity: 0; } 56%, 92% { opacity: 1; } 98%, 100% { opacity: 0; } }
+/* Reduce Motion: one clean final frame per card (line-up set; swaps done with Undo; goal logged 1-0; Full Time with Alex chosen; both Home Screen steps) */
+@media (prefers-reduced-motion: reduce) {
+  .ic-st *, .ic-st { animation: none !important; }
+  .ic-drag, .ic-fing, .ic-pulse { display: none !important; }
+  [style*="ic-gh"], [style*="ic-b1"], [style*="ic-bef"], [style*="ic-o1"], [style*="ic-o2"], [style*="ic-w0"], [style*="ic-w1"], [style*="ic-w2"], [style*="ic-w3"], [style*="ic-w4"], [style*="ic-due9"], [style*="ic-gA1"], [style*="ic-gW"], [style*="ic-ch4"], .ic-rg3[style*="ic-st1"] { opacity: 0 !important; }
+  [style*="ic-gs"], [style*="ic-a1"], [style*="ic-aft"], [style*="ic-und"], [style*="ic-gA2"], [style*="ic-po4"], .ic-row3, .ic-rg3.sq { opacity: 1 !important; }
+  .ic-sel { box-shadow: none !important; }
+}

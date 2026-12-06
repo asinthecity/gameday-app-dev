@@ -87,6 +87,7 @@ import { loadSeen, loadTourOff, restartTour, runFirstOpen, saveSeen, saveTourOff
 import { openFeedback } from "./feedback.js"; // GDA-216
 import { isDemoTeam, metaWithFlag, TIP_COUNT, withSeen } from "./tour-rules.js";
 import { drawTip, drawWelcome } from "./tips.js";
+import { drawIntro } from "./intro-cards.js"; // GDA-260: the intro cards
 
 const SAVE_PROBLEM = "That did not save. Please try again.";
 const FULL_TIME_PROBLEM = "Not saved. The game is still open. Tap End game and save to try again.";
@@ -173,6 +174,7 @@ const state = {
   tourOff: false, // GDA-212: the coach chose "Explore on my own": no tips until App tour (saved, meta "tourOff").
   setup: null, // GDA-259b: the "Set up my team" path: { step: 1 | 2 | 3 } while on it, else null. Never saved.
   tourEnd: false, // GDA-259b: the card at the end of the App tour is showing
+  introOpen: false, // GDA-260: the intro cards are open over the welcome. Never saved; changes no data.
   welcomeOpen: false, // GDA-212: the full-screen welcome is showing (first open, or App tour). Never saved: it shows once.
   tourSeen: [], // GDA-212: the tip numbers closed with Got it (saved on the phone, meta "tourSeen").
 };
@@ -366,6 +368,7 @@ function draw() {
   state.updateNotice = currentUpdateNotice();
   loadChartEvents();
   drawScreen(state, actions);
+  drawIntro(state, actions); // GDA-260: the intro cards sit over the welcome while open
   drawWelcome(state, actions); // GDA-212: the first-open welcome, over whatever screen is under it
   drawTip(state, actions); // GDA-212: at most one tip, only on the Demo team; it changes no data
 }
@@ -1195,6 +1198,7 @@ const actions = {
   // Starts the path: step 1 is the Add team form. The Demo team and the tour are not touched.
   setupTeam: tap(() => {
     state.welcomeOpen = false;
+    state.introOpen = false;
     state.tourEnd = false;
     state.topMenuOpen = false;
     state.teamForm = { mode: "add", values: teamFormValues(null), errors: {} };
@@ -1757,6 +1761,7 @@ const actions = {
       await restartTour(db, [...state.teams, ...state.archivedTeams]);
       await loadEverything();
       state.welcomeOpen = true; // App tour shows the welcome again
+      state.introOpen = false;
     } catch (error) {
       console.warn("App tour failed", error);
       state.problem = SAVE_PROBLEM;
@@ -1765,8 +1770,14 @@ const actions = {
     draw();
   }),
   // The welcome's two buttons. Start the tour: Home with tip 1. Explore on my own: no tips until App tour. Neither touches team data.
+  // GDA-260: the welcome's "Take a tour" opens the intro cards; nothing is saved. Their "Try the Demo team first" calls startTour.
+  openIntro: () => {
+    state.introOpen = true;
+    draw();
+  },
   startTour: async () => {
     state.welcomeOpen = false;
+    state.introOpen = false;
     state.tourOff = false;
     // The tips show on the Demo team only (GDA-259 B8): when the coach's own team is current, go to the Demo team first.
     // An archived Demo team is brought back (it is then current), as App tour makes a deleted one again.

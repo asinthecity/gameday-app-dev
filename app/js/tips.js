@@ -376,7 +376,7 @@ export function drawWelcome(state, actions) {
   setUp.onclick = () => actions.setupTeam();
   const start = el("button", "btn", "Take a tour");
   start.id = "welcomeStart";
-  start.onclick = () => actions.startTour();
+  start.onclick = () => actions.openIntro(); // GDA-260: opens the intro cards
   const explore = el("button", "btn", "Explore on my own");
   explore.id = "welcomeExplore";
   explore.onclick = () => actions.exploreAlone();

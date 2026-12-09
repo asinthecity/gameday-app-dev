@@ -627,7 +627,7 @@ button.tl.them { text-align: right; }
 .potdrow.on { background: var(--here-bg); }
 .potdrow .av { flex: none; width: var(--s36); height: var(--s36); font-size: var(--fs-small); }
 .potdrow .pn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.potdrow .pt { flex: none; width: var(--s24); text-align: center; }
+.potdrow .ps { flex: none; display: flex; justify-content: center; width: var(--s24); }
 .potdrow .pc { flex: none; width: var(--s40); text-align: right; font-variant-numeric: tabular-nums; }
 .pcap { font-size: var(--fs-small); letter-spacing: var(--tracking-caps); color: var(--muted); padding-top: var(--s6); }
 .phead { display: flex; align-items: center; justify-content: space-between; min-height: var(--s48); border-top: var(--bw) solid var(--line); margin-top: var(--s4); }
@@ -648,6 +648,10 @@ button.tl.them { text-align: right; }
 .season.pgames .pc .pp { margin-bottom: 0; line-height: 1; }
 .season.pgames .o { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
 .season.pgames .d { display: flex; align-items: center; gap: var(--s4); overflow: hidden; font-size: var(--fs-small); color: var(--muted); line-height: 1.2; white-space: nowrap; }
+/* GDA-263: the Player of the day star, solid in the pink tag colour; sized by its holder (.gic below, or here) */
+.pstar { display: inline-flex; color: var(--pod-star); }
+.pstar svg { width: var(--s20); height: var(--s20); }
+.podlabel { display: inline-flex; align-items: center; gap: var(--s8); }
 .gic { line-height: 1; display: inline-flex; align-items: center; gap: var(--s2); flex: none; }
 .gic svg { width: var(--s14); height: var(--s14); }
 .ppod .gic { gap: var(--s8); }
@@ -787,7 +791,9 @@ button.tl.them { text-align: right; }
 .pcol { display: flex; flex-direction: column; align-items: center; width: var(--s52); font-size: var(--fs-small); }
 .pcol .pp { font-size: var(--fs-body); font-weight: var(--bold); font-variant-numeric: tabular-nums; }
 .pcol .well { position: relative; overflow: hidden; width: var(--s20); height: var(--s52); margin-bottom: var(--s4); border-radius: var(--r-tag); background: var(--line); }
-.pcol .well i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--brand-bright); }
+.pcol .well i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--chart-l1); } /* GDA-263: the level colour, as the small table bars */
+.pcol .well i.l2 { background: var(--chart-l2); }
+.pcol .well i.l3 { background: var(--chart-l3); }
 .pcol.pgoals { width: auto; min-width: var(--s52); padding-left: var(--s14); margin-left: var(--s2); border-left: var(--bw) solid var(--edge); }
 .pcol.pgoals .well { display: flex; align-items: center; justify-content: center; width: auto; background: none; font-size: var(--fs-big); }
 .pcol.pgoals .well b { font-weight: var(--bold); }

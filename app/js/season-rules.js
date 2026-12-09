@@ -56,7 +56,7 @@ function newestFirst(lines) {
  *   minutesShare:   { ... },           // true fraction of minutes (0 if none)
  *   minutesPercent: { ... },           // whole number, .5 up; null when no minutes
  *   goals, potdCount,                // GDA-109: season counts (real numbers, 0 allowed)
- *   lastGames: [{ gameId, date, opposition, minutes: { Goal, Defence, Midfield, Attack, Bench } | null }], newest first, max 3
+ *   lastGames: [{ gameId, date, opposition, minutes: { Goal, Defence, Midfield, Attack, Bench } | null }], newest first (GDA-262: all of them), plus length (minutes, null without timings), goals, potd
  * }
  * GDA-250: season figures are minutes only. Which games a player was in comes from each saved record (matched to players by ID; older
  * records by line-ups and events, else by name); the minutes are worked out from the game's events. A game saved without events has no minutes and is left out of every share.
@@ -104,20 +104,24 @@ export function seasonTotals({ games, players, eventsByGame }) {
         note(idByName.get(row.name), [row.firstHalf, row.secondHalf]);
       }
     }
+    const inGame = new Map(); // GDA-262: this game's goals and Player of the day per player, for the profile table
     for (const row of rows) {
       const id = row.id !== undefined ? row.id : idByName.get(row.name);
+      inGame.set(id, { goals: Number(row.goals) || 0, potd: !!row.playerOfTheDay });
       if (stats.has(id)) {
         stats.get(id).goals += Number(row.goals) || 0;
         stats.get(id).potd += row.playerOfTheDay ? 1 : 0;
       }
     }
-    // The player's own line for this game, kept only if they were on the pitch for part of a half (last 3 games, GDA-109).
+    // The player's own line for this game, kept only if they were on the pitch for part of a half (profile games table, GDA-109, GDA-262).
     for (const [id, names] of pair) {
       if (!names.some((n) => AREAS.includes(n))) {
         continue;
       }
-      const line = { gameId: game.id, date: game.record.date, opposition: game.record.opposition, minutes: null };
+      const line = { gameId: game.id, date: game.record.date, opposition: game.record.opposition, minutes: null, length: null, goals: inGame.get(id)?.goals ?? 0, potd: inGame.get(id)?.potd ?? false };
       if (hasTimes) {
+        // The game's full length in minutes (both halves): the bars' levels are a share of this (GDA-262)
+        line.length = (game.firstHalfEndedAt - game.firstHalfStartedAt + (game.secondHalfEndedAt - game.secondHalfStartedAt)) / 60000;
         const times = { Goal: 0, Defence: 0, Midfield: 0, Attack: 0, Bench: 0 };
         [[first, game.firstHalfStartedAt, game.firstHalfEndedAt, names[0]], [second, game.secondHalfStartedAt, game.secondHalfEndedAt, names[1]]].forEach(([half, from, to, name]) => {
           let onPitch = 0;
@@ -163,7 +167,7 @@ export function seasonTotals({ games, players, eventsByGame }) {
       minutesPercent: each((a) => (msTotal ? percentOf(m[a], msTotal) : null)),
       goals: stats.get(id).goals, // GDA-109: season goals
       potdCount: stats.get(id).potd, // GDA-109: times Player of the Day (saved games only, so never today)
-      lastGames: newestFirst(stats.get(id).games).slice(0, 3), // GDA-109: the last three games played in
+      lastGames: newestFirst(stats.get(id).games), // GDA-262: every game played in (GDA-109 had the last three)
     });
   }
   return { gamesCounted, gamesWithMinutes, players: result };

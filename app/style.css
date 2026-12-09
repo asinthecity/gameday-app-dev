@@ -638,11 +638,20 @@ button.tl.them { text-align: right; }
 .pcount { display: flex; gap: var(--s24); min-height: var(--s40); align-items: center; }
 .pcount b { font-weight: var(--bold); }
 .pnone { color: var(--muted); padding: var(--s8) 0; line-height: 1.5; }
-.pgame { display: flex; align-items: center; /* GDA-109: the right-hand text wraps, never cut off */ justify-content: space-between; gap: var(--s8); min-height: var(--s44); border-top: var(--bw) solid var(--line); font-size: var(--fs-small); }
-.pgame .po { color: var(--muted); }
-.pgame .po small { display: block; }
-.pgame .pr { text-align: right; min-width: 0; overflow-wrap: anywhere; }
-.pgame .po { flex: none; }
+/* GDA-262: the profile's games table: the list view's .season table, with the game (opponent over date) first, then five minute columns. */
+.season.pgames { --chart-col: var(--s8); }
+.season.pgames .gcol { width: var(--s124); }
+.season.pgames th { height: var(--s36); font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
+.season.pgames td { vertical-align: middle; }
+.season.pgames td.g { white-space: nowrap; padding-right: var(--s8); }
+.season.pgames .pc { gap: var(--s4); }
+.season.pgames .pc .pp { margin-bottom: 0; line-height: 1; }
+.season.pgames .o { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
+.season.pgames .d { display: flex; align-items: center; gap: var(--s4); overflow: hidden; font-size: var(--fs-small); color: var(--muted); line-height: 1.2; white-space: nowrap; }
+.gic { line-height: 1; display: inline-flex; align-items: center; gap: var(--s2); flex: none; }
+.gic svg { width: var(--s14); height: var(--s14); }
+.ppod .gic { gap: var(--s8); }
+.ppod .gic svg { width: var(--s20); height: var(--s20); }
 /* Press and hold on a circle must not select text or show the iPhone magnifier or menu. */
 .slot, .slot * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 

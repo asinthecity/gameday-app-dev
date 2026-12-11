@@ -762,6 +762,9 @@ button.tl.them { text-align: right; }
 .season th { padding: 0; text-align: left; font-weight: var(--regular); }
 .season th:first-child { width: 18%; }
 .season th.potdcol { width: var(--s34); } /* GDA-264: the POD count column */
+.season th.potdcol, .season td.potdn { text-align: center; padding-right: 0; } /* GDA-264 (Ben): the star and its counts centred in the column */
+.season th.potdcol .sorter { position: relative; }
+.season th.potdcol .so { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); } /* the sort arrow takes no space, so the star stays centred (as .hist) */
 .season td.potdn { padding-right: 0; }
 .season .sorter { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-small); }
 .season th[aria-sort] .sorter { color: var(--ink); font-weight: var(--bold); }

@@ -5,7 +5,7 @@
 // containing < or & just shows as typed.
 
 import { trimmedLine } from "./drag.js";
-import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, formatMinSec, canCreateGame, missingForCreate, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, scorersOf, goalFixOf } from "./game-rules.js";
+import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, canEndGame, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, formatMinSec, canCreateGame, missingForCreate, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, scorersOf, goalFixOf } from "./game-rules.js";
 import { LIMITS, atLimit, byLineOffered, byLineOn, byLineResults, calcResult, calcSums, formationOptions, lengthText, swapLine, TURNS } from "./rotation-calc-rules.js";
 import { isInstalled } from "./persistence.js";
 import { COUNT_NOTE, siteCode } from "./count-rules.js";
@@ -2741,8 +2741,8 @@ function fullTimeHead(state, actions) {
 }
 
 /**
- * Full Time (GDA-50, GDA-95, GDA-108): reached with \u203a once the 2nd half has ended. It IS the Summary page, plus
- * End game and save, which stores the record and closes the game for good. \u2039 only goes back to the 2nd Half (Ended),
+ * Full Time (GDA-50, GDA-95, GDA-108): reached with \u203a from the 2nd Half (GDA-264: at any time in it). It IS the Summary page, plus
+ * End game and save, which stores the record and closes the game for good (a disabled button until the 2nd half has ended, GDA-264). \u2039 only goes back to the 2nd Half (Ended),
  * where Resume half is still there for a last goal. A finished game opened from Home shows it locked.
  */
 function fullTimeScreen(state, actions) {
@@ -2758,7 +2758,7 @@ function fullTimeScreen(state, actions) {
         state.justSaved ? h("p", { class: "hint", id: "gameSaved", role: "status" }, "Game saved") : null, // GDA-186: only straight after saving
         ...summaryBody(state, game, actions, { canChoose: open ? canEditNotes(game) : corrects, canAdd: open ? canAddGoal(game) : corrects }),
         problemLine(state.problem),
-        h("div", { class: "endrow" }, open ? h("button", { class: "btn pri", id: "fullTime", onclick: actions.askFullTime }, "End game and save") : h("button", { class: "btn", id: "closeGameBottom", onclick: actions.closeGame }, "Close game")),
+        h("div", { class: "endrow" }, open ? h("button", { class: "btn pri", id: "fullTime", disabled: !canEndGame(game), onclick: actions.askFullTime }, "End game and save") : h("button", { class: "btn", id: "closeGameBottom", onclick: actions.closeGame }, "Close game")),
         // GDA-251: Archive game is a Destructive entry (red text, last, gap above), only where canArchiveGame allows.
         canArchiveGame(game) ? h("button", { class: "btn redtext gapbig", id: "archiveGame", onclick: () => actions.askArchive(game.id) }, "Archive game") : null
       ),
@@ -2876,7 +2876,7 @@ function historyList(state, game, actions, pill) {
   return listBox(state, actions, null, [table, h("div", { class: "lvsub" }, "Swaps"), list], pill, tabs);
 }
 
-const AREA_HEADINGS = { name: "Name", Goal: "Keeper", Defence: "Defence", Midfield: "Midfield", Attack: "Attack" };
+const AREA_HEADINGS = { name: "Name", Goal: "Keeper", Defence: "Defence", Midfield: "Midfield", Attack: "Attack", potd: "Player of the day" }; // the POD column's heading is the star (podStar), labelled with these words (GDA-264)
 
 /**
  * List view before kick-off (GDA-48): every player with the share of minutes they played in each area (GDA-173 works the
@@ -2894,20 +2894,20 @@ function seasonList(state, game, actions, { tabs = null, pill = null } = {}) {
     const sorted = sort.column === column;
     return h(
       "th",
-      { scope: "col", ...(sorted ? { "aria-sort": sort.descending ? "descending" : "ascending" } : {}) },
-      h("button", { type: "button", class: "sorter", "data-col": column, onclick: () => actions.sortSeason(column) }, AREA_HEADINGS[column], h("span", { class: "so", "aria-hidden": "true" }, sorted ? (sort.descending ? "\u25bc" : "\u25b2") : ""))
+      { scope: "col", ...(column === "potd" ? { class: "potdcol" } : {}), ...(sorted ? { "aria-sort": sort.descending ? "descending" : "ascending" } : {}) },
+      h("button", { type: "button", class: "sorter", "data-col": column, ...(column === "potd" ? { "aria-label": "Player of the day" } : {}), onclick: () => actions.sortSeason(column) }, column === "potd" ? podStar() : AREA_HEADINGS[column], h("span", { class: "so", "aria-hidden": "true" }, sorted ? (sort.descending ? "\u25bc" : "\u25b2") : ""))
     );
   };
   // GDA-218: one level column and, after it, the % (same l0..l3 look as the line-up chart); a dash has no column
   const cell = (percent, level) =>
     h("td", {}, percent === null ? h("span", { class: "pp" }, "\u2013") : h("div", { class: "pc" }, h("span", { class: "lv", "aria-hidden": "true" }, h("i", { class: `l${level}` })), h("span", { class: "pp" }, `${percent}%`)));
-  const row = (r) => h("tr", { "data-id": String(r.id), "data-open": String(r.id) }, h("td", { class: "who" }, r.name), ...LIST_COLUMNS.slice(1).map((area) => cell(r.percent[area], r.level[area])));
+  const row = (r) => h("tr", { "data-id": String(r.id), "data-open": String(r.id) }, h("td", { class: "who" }, r.name), ...AREAS.map((area) => cell(r.percent[area], r.level[area])), h("td", { class: "potdn" }, String(r.potd)));
   const table = h(
     "table",
     { class: "season", id: "seasonTable" },
     h("thead", {}, h("tr", {}, ...LIST_COLUMNS.map(heading))),
     h("tbody", {}, ...here.map(row)),
-    absent.length > 0 ? h("tbody", {}, h("tr", { class: "sep" }, h("td", { colspan: "5" }, "ABSENT")), ...absent.map(row)) : null
+    absent.length > 0 ? h("tbody", {}, h("tr", { class: "sep" }, h("td", { colspan: "6" }, "ABSENT")), ...absent.map(row)) : null
   );
   return listBox(state, actions, caption, table, pill, tabs);
 }

@@ -1122,14 +1122,20 @@ export function canResumeHalf(game, half) {
   return phaseOf(game, half) === ENDED_PHASE && (half === 1 ? isHalfTime(game) : game.state === SECOND_HALF);
 }
 
+/** GDA-264: End game and save is allowed only in the 2nd half, once that half has ended. */
+export function canEndGame(game) {
+  return game.state === SECOND_HALF && phaseOf(game, 2) === ENDED_PHASE;
+}
+
 /** The screen the ‹ arrow goes to. null for Home's own screens (not part of the game flow). */
 export function backScreen(screen) {
   return { createGame: "home", newGame: "home", half1: "newGame", half2: "half1", fullTime: "half2" }[screen] ?? null;
 }
 
 /**
- * The screen the › arrow goes to, or null when it is greyed out: › on the 2nd Half screen is live only
- * once the 2nd half has ended. (Create game's own › is the Create game button, handled by the screen.)
+ * The screen the › arrow goes to, or null when it is greyed out. GDA-264: › on the 2nd Half screen always goes to
+ * Full Time (to see the score or pick Player of the day mid-game); only End game and save waits for canEndGame.
+ * (Create game's own › is the Create game button, handled by the screen.)
  */
 export function nextScreen(game, screen) {
   if (screen === "newGame") {
@@ -1139,7 +1145,7 @@ export function nextScreen(game, screen) {
     return "half2";
   }
   if (screen === "half2") {
-    return phaseOf(game, 2) === ENDED_PHASE ? "fullTime" : null;
+    return "fullTime";
   }
   return null;
 }

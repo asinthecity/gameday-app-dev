@@ -588,6 +588,7 @@ button.tl.them { text-align: right; }
 .tl .ball { flex: none; display: inline-flex; width: var(--fs-body); height: var(--fs-body); align-self: center; }
 .tl .ball svg { width: 100%; height: 100%; }
 #potdValue { display: inline-flex; align-items: center; gap: var(--s8); }
+#potdValue b { font-size: var(--fs-body); } /* GDA-264: the name is body size (still bold), not the card's title size */
 #potdValue .mini { flex: none; width: var(--s36); height: var(--s36); }
 #potdValue .mini .av { font-size: var(--fs-small); }
 .tl .t { flex: none; width: var(--s64); font-weight: var(--bold); color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -646,7 +647,7 @@ button.tl.them { text-align: right; }
 .season.pgames td.g { white-space: nowrap; padding-right: var(--s8); }
 .season.pgames .pc { gap: var(--s4); }
 .season.pgames .pc .pp { margin-bottom: 0; line-height: 1; }
-.season.pgames .o { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
+.season.pgames .o { font-size: var(--fs-times); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
 .season.pgames .d { display: flex; align-items: center; gap: var(--s4); overflow: hidden; font-size: var(--fs-small); color: var(--muted); line-height: 1.2; white-space: nowrap; }
 /* GDA-263: the Player of the day star, solid in the pink tag colour; sized by its holder (.gic below, or here) */
 .pstar { display: inline-flex; color: var(--pod-star); }
@@ -760,13 +761,15 @@ button.tl.them { text-align: right; }
 .season { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .season th { padding: 0; text-align: left; font-weight: var(--regular); }
 .season th:first-child { width: 18%; }
+.season th.potdcol { width: var(--s34); } /* GDA-264: the POD count column */
+.season td.potdn { padding-right: 0; }
 .season .sorter { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-small); }
 .season th[aria-sort] .sorter { color: var(--ink); font-weight: var(--bold); }
 .season .so { display: inline-block; width: 1em; text-align: left; }
 .season td { padding: var(--s4) var(--s8) var(--s4) 0; height: var(--s42); border-top: var(--bw) solid var(--line); vertical-align: baseline; } /* name and %s share one baseline */
 .season td.who { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .season { --chart-col: var(--s12); --chart-step: var(--s9); } /* GDA-218: wider, taller level columns for this list only */
-.season .pc { display: flex; align-items: flex-end; gap: var(--s6); height: var(--s36); padding-bottom: var(--s4); box-sizing: border-box; } /* fixed height: every % sits on one line whatever the column's height (as the mock-up) */
+.season .pc { display: flex; align-items: flex-end; gap: var(--s4); /* GDA-264: s4 (was s6): "100%" does not fit the area columns at 375px beside the POD star column with s6 */ height: var(--s36); padding-bottom: var(--s4); box-sizing: border-box; } /* fixed height: every % sits on one line whatever the column's height (as the mock-up) */
 .season .pc .pp { margin-bottom: calc(-1 * var(--s3)); } /* the column comes first, so every bar starts under its heading */
 .season .pp { display: block; }
 .season .lv { display: block; margin-left: calc(-1 * var(--bw)); } /* the column's 1px white edge sits outside the heading's left edge */
@@ -829,14 +832,15 @@ button.tl.them { text-align: right; }
 .gapbig { margin-top: var(--s32); } /* GDA-210: Undo kick-off / Delete game set apart at the bottom of the details page */
 .htab[aria-selected="true"] { color: var(--ink); font-weight: var(--bold); border-bottom-color: var(--ink); }
 .hist { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: var(--s4); }
-.hist th, .hist td { padding: 0 var(--s2); text-align: right; font-weight: var(--regular); }
+.hist th, .hist td { padding: 0 var(--s2); text-align: center; /* GDA-264: headings and numbers centred together */ font-weight: var(--regular); }
 .hist th { font-size: var(--fs-small); color: var(--muted); }
 .hist th:first-child { width: 34%; text-align: left; }
-.hist th.ch, .hist td.ch { width: var(--s60); padding-right: var(--s4); }
+.hist th:first-child .so { position: static; display: inline-block; width: 1em; transform: none; } /* Player column: arrow beside the word as before */
+.hist th.ch, .hist td.ch { width: var(--s60); }
 .hist td { height: var(--s48); border-top: var(--bw) solid var(--line); }
-.hist .sorter { white-space: nowrap; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-small); }
+.hist .sorter { position: relative; white-space: nowrap; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-small); }
 .hist th[aria-sort] .sorter { color: var(--ink); font-weight: var(--bold); }
-.hist .so { display: inline-block; width: 1em; text-align: left; }
+.hist .so { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); } /* GDA-264: the sort arrow takes no space, so the word stays centred */
 .hist tr.hrow { cursor: pointer; }
 .hist td.who { text-align: left; white-space: nowrap; overflow: hidden; }
 .hist td.who .hname { display: inline-block; max-width: calc(100% - var(--s16)); overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }

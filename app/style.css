@@ -104,6 +104,7 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 .f.need .pick { border-color: var(--danger); }
 /* The picker sheet and the Clubs list (GDA-168): the box at the top, the rows scroll under it so the keyboard never hides the first row. */
 .pickin { flex: none; padding: 0 var(--s12) var(--s10); }
+.pickin .btn { margin-top: var(--s10); } /* GDA-267: Confirm under the box */
 .pickq { display: block; width: 100%; min-height: var(--s44); font-family: inherit; font-size: var(--fs-body); color: var(--ink); background: var(--card); border: var(--bw-signal) solid var(--edge); border-radius: var(--r-pill); padding: var(--s6) var(--s16); -webkit-appearance: none; appearance: none; }
 .pickrows { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--s10) var(--s12); display: flex; flex-direction: column; gap: var(--s8); }
 .pickrow { width: 100%; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
@@ -375,6 +376,8 @@ button { -webkit-appearance: none; appearance: none; font: inherit; color: inher
 /* GDA-242: nobody on the bench: the pill's disabled look (as .btn[disabled]), same size, no ring. Back to normal when someone is on the bench. */
 .pill.off { background: var(--btn); color: var(--btn-off-ink); }
 .pill.off .pr { display: none; }
+/* GDA-266: empty bench but a field move planned: the normal white pill, SWAP only, tappable; no ring (nothing counts down). */
+.pill.only .pr { display: none; }
 .pill.undo { background: var(--btn); box-shadow: var(--ring), var(--shadow-fab); }
 .pill .pu { display: flex; flex-direction: column; align-items: center; font-size: var(--fs-small); font-weight: var(--bold); line-height: var(--s14); } /* GDA-164: round Undo, arrow above the word */
 .pill .pu svg { width: var(--s20); height: var(--s20); }

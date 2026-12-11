@@ -2,7 +2,7 @@
 // fully saved or not changed at all. See game-rules.js for what a game holds.
 
 import { change, read } from "./db.js";
-import { SWAP, canDeleteGame, gameArchived, FINISHED, isInProgress, hereToggled, dotTurns, firstHalfCopyOf, lineUpMoved, SECOND_HALF, goalAdded, goalRemoved, playedToday, lineupKey, startedSecondHalf, undoneKickOff, isRemovedByUndo, restartedGame, isRemovedByRestartGame, endedHalf, reopenedHalf, benchReordered, planMoved, planBenchReordered, fieldMoved, pairPlanned, pairRemoved, swapEvent, swapUndone, swapped, gamesInOrder, halfEndCancelledEvent, halfEndEvent, halfStartEvent, movedOnto, newGame, latestFinishedGame, nextCreatedOrder, newBye, positionChangeEvent, prePlaced, startedFirstHalf, withBenchOrder } from "./game-rules.js";
+import { SWAP, canDeleteGame, gameArchived, FINISHED, isInProgress, hereToggled, dotTurns, firstHalfCopyOf, lineUpMoved, SECOND_HALF, goalAdded, goalRemoved, playedToday, lineupKey, startedSecondHalf, undoneKickOff, isRemovedByUndo, restartedGame, isRemovedByRestartGame, endedHalf, reopenedHalf, benchReordered, planMoved, planBenchReordered, pairPlanned, pairRemoved, moveRemoved, swapEvent, swapUndone, swapped, gamesInOrder, halfEndCancelledEvent, halfEndEvent, halfStartEvent, movedOnto, newGame, latestFinishedGame, nextCreatedOrder, newBye, positionChangeEvent, prePlaced, startedFirstHalf, withBenchOrder } from "./game-rules.js";
 import { buildRecord, gameAtFullTime, withRecordCorrected } from "./record-rules.js";
 import { OPPOSITION_KEY, cleanList, ofOurTeam, withTeam } from "./opposition-rules.js";
 import { CLUBS_KEY, cleanClubs } from "./club-rules.js";
@@ -155,7 +155,7 @@ function changeLive(db, gameId, rule) {
   });
 }
 
-/** Plans a pair (a bench player and a field player or empty position). Nothing moves. */
+/** Plans a bench pair or a field move (GDA-266). Nothing moves until Swap. */
 export function planPair(db, gameId, playerId, spot) {
   return changeLive(db, gameId, (game) => {
     const planned = pairPlanned(game, playerId, spot);
@@ -168,12 +168,9 @@ export function unplanPair(db, gameId, benchId) {
   return changeLive(db, gameId, (game) => ({ game: pairRemoved(game, benchId) }));
 }
 
-/** A field player moves onto another or an empty position, logged with the time. Finishes with { before, eventId } for Undo (GDA-198). */
-export function moveFieldPlayer(db, gameId, playerId, spot, at) {
-  return changeLive(db, gameId, (game) => {
-    const moved = fieldMoved(game, playerId, spot);
-    return moved && { game: moved.game, event: positionChangeEvent(gameId, moved.changes, at, lineupKey(game)), answer: { before: game } };
-  });
+/** The cross on a planned field-to-field line (GDA-266). */
+export function unplanMove(db, gameId, playerId) {
+  return changeLive(db, gameId, (game) => ({ game: moveRemoved(game, playerId) }));
 }
 
 /** One tap in the Here / Not here list (GDA-43), saved at once. A player leaving the pitch is logged with the time. */
@@ -192,7 +189,7 @@ export function swapPlayers(db, gameId, at) {
   });
 }
 
-/** Undo after Swap or a field move: puts the game back and removes the saved swap, together. */
+/** Undo after Swap: puts the game back and removes the saved swap, together. */
 export function undoSwap(db, gameId, before, eventId) {
   return changeLive(db, gameId, (game) => ({ game: swapUndone(game, before), deleteEventId: eventId }));
 }

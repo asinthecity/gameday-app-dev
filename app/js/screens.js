@@ -5,7 +5,7 @@
 // containing < or & just shows as typed.
 
 import { trimmedLine } from "./drag.js";
-import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, canEndGame, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, formatMinSec, canCreateGame, missingForCreate, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, scorersOf, goalFixOf } from "./game-rules.js";
+import { canDeleteGame, canArchiveGame, FINISHED, FIRST_HALF, SECOND_HALF, canPlan, IN_PROGRESS_PHASE, NOT_STARTED_PHASE, phaseOf, canStartHalf, canResumeHalf, halfLineUpView, nextScreen, canEndGame, lineupKey, canChangeWhoIsHere, startedAtOf, endedAtOf, canUndoKickOff, canRestartGame, formationRowHalf, shownFormation, benchSeconds, benchTimerText, formatMinSec, canCreateGame, missingForCreate, BYE_NAME, isBye, isByeName, VENUE_TAGS, venueLine, clockText, isBenchLate, ringFraction, planFigures, planFiguresFor, firstHalfFigures, firstHalfCopyOf, dotsFor, dotsLabel, showsSeasonChart, showsRotationCounts, formatGameDate, formatShortDate, formatKickOff, isBlank, isTimeUp, lineUpView, swapMessage, pairsOf, movesOf, hasPlan, offAfterSwap, benchNumberOf, rotationSecondsOf, rotationText, ROTATION_EXTRA_SECONDS, snappedSeconds, clampRotation, halfOf, carriesRotationOrder, carriesBenchTime, canChangeCarryOver, MIN_ROTATION, MAX_ROTATION, NOT_STARTED, scoreOf, canAddGoal, scorerChoices, undoLineOf, lastGoal, US, canEditNotes, canCorrect, canCorrectFinished, noteOf, potdOf, summaryOf, scorersOf, goalFixOf } from "./game-rules.js";
 import { LIMITS, atLimit, byLineOffered, byLineOn, byLineResults, calcResult, calcSums, formationOptions, lengthText, swapLine, TURNS } from "./rotation-calc-rules.js";
 import { isInstalled } from "./persistence.js";
 import { COUNT_NOTE, siteCode } from "./count-rules.js";
@@ -1226,7 +1226,9 @@ function fieldRow(form, state, onChange) {
 function openPicker({ title, noun, find, isNew, onPick, onClose, fitToRow = false }) {
   const input = h("input", { id: "oppQuery", type: "text", class: "pickq", placeholder: "Type to filter or add a name", autocomplete: "off", autocapitalize: "words", autocorrect: "off", spellcheck: "false", "aria-label": title });
   const rows = h("div", { class: "pickrows", id: "oppRows" });
-  const scrim = h("div", { class: "scrim", id: "oppPicker" }, h("div", { class: "sheet picker" }, h("div", { class: "phead" }, h("h2", {}, title), h("button", { type: "button", class: "pkx", id: "closeOpp", "aria-label": "Close" }, "\u2715")), h("div", { class: "pickin" }, input), rows));
+  // GDA-267: Confirm under the box (Main action, as the Add a team sheet); greyed out while the box is empty. Does what Enter does.
+  const confirmButton = h("button", { type: "button", class: "btn pri", id: "oppConfirm", disabled: true, onclick: () => confirm() }, "Confirm");
+  const scrim = h("div", { class: "scrim", id: "oppPicker" }, h("div", { class: "sheet picker" }, h("div", { class: "phead" }, h("h2", {}, title), h("button", { type: "button", class: "pkx", id: "closeOpp", "aria-label": "Close" }, "\u2715")), h("div", { class: "pickin" }, input, confirmButton), rows));
   const close = () => scrim.remove();
   const pick = (name) => {
     close();
@@ -1250,17 +1252,26 @@ function openPicker({ title, noun, find, isNew, onPick, onClose, fitToRow = fals
   };
   function fill() {
     const typed = tidyName(input.value);
+    confirmButton.disabled = !typed;
     rows.replaceChildren(...(isNew(typed) ? [row({ name: typed }, "new")] : []), ...find(typed).map((item) => row(item, noun)));
     if (fitToRow && rows.isConnected) {
       fitNames();
     }
   }
   input.addEventListener("input", fill);
+  // Enter and Confirm are the same thing: the typed name, or the existing one it matches (ignoring capitals).
+  function confirm() {
+    const typed = tidyName(input.value);
+    if (!typed) {
+      return;
+    }
+    const exact = find("").find((t) => t.name.toLowerCase() === typed.toLowerCase());
+    pick(exact ? exact.name : typed);
+  }
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && tidyName(input.value)) {
       event.preventDefault();
-      const exact = find("").find((t) => t.name.toLowerCase() === tidyName(input.value).toLowerCase());
-      pick(exact ? exact.name : tidyName(input.value)); // Enter does what the first row does
+      confirm();
     }
   });
   scrim.querySelector("#closeOpp").addEventListener("click", () => {
@@ -1517,9 +1528,9 @@ function seasonChart(levels) {
 
 function playerSlot(player, state, canMove, isKeeper = false, benchTimer = false, onPitch = false, dims = { size: 48, weight: 4 }) {
   const game = isLiveView(state) ? openGame(state) : null;
-  const plannedOff = !!game && pairsOf(game).some((pair) => pair.fieldId === player.id);
-  const plannedOn = !!game && pairsOf(game).some((pair) => pair.benchId === player.id);
-  const planned = plannedOff || plannedOn;
+  // GDA-266: OFF is on whoever ends on the Bench after Swap (worked out from the whole plan); any player in a plan line is "planned".
+  const plannedOff = !!game && offAfterSwap(game).includes(player.id);
+  const planned = !!game && (plannedOff || pairsOf(game).some((pair) => pair.benchId === player.id || pair.fieldId === player.id) || movesOf(game).some((move) => move.playerId === player.id || move.fieldId === player.id));
   // The bench-order number (GDA-56): shown on field and bench circles during a game. A number, not just colour.
   const started = screenHalf(state.screen) !== 0 && openGame(state).state !== NOT_STARTED;
   // GDA-116: the 1st Half screen after the 2nd half has started shows the 1st half as it ended (numbers, rings, bench tag),
@@ -1630,7 +1641,7 @@ function dotRow(dots) {
 
 /** A position with nobody in it. The no-break space keeps it the same height as a filled one. */
 function emptySlot(place, canMove, state) {
-  const planned = isLiveView(state) && pairsOf(openGame(state)).some((pair) => pair.fieldId === null && pair.place === place);
+  const planned = isLiveView(state) && [...pairsOf(openGame(state)), ...movesOf(openGame(state))].some((item) => item.fieldId === null && item.place === place);
   return h(
     "div",
     { class: planned ? "slot plan" : "slot", ...(canMove ? { "data-place": place } : {}) },
@@ -2339,7 +2350,7 @@ function goalListPane(state, game, actions) {
  * (Swap while a pair is planned, Undo after a swap), so with nothing planned a tap does nothing.
  */
 function swapPill(game, state, actions) {
-  const planned = pairsOf(game).length > 0;
+  const planned = hasPlan(game);
   const undo = !planned && state.undo && Date.now() < state.undo.until ? state.undo : null;
   return h(
     "span", // not a div: the pitch's last-of-type rules count its lines (divs) only
@@ -2414,7 +2425,7 @@ export function drawPairLines(state, actions = lastActions) {
   const area = document.querySelector(".lu");
   const game = openGame(state);
   area?.querySelectorAll(".pl, .px").forEach((old) => old.remove());
-  if (!area || !game || !isLiveView(state) || pairsOf(game).length === 0 || state.listView) {
+  if (!area || !game || !isLiveView(state) || !hasPlan(game) || state.listView) {
     return; // GDA-48: in List view there is no pitch to draw lines on
   }
   const box = area.getBoundingClientRect();
@@ -2435,8 +2446,10 @@ export function drawPairLines(state, actions = lastActions) {
     : null;
   let lines = "";
   const crosses = h("div", { class: "px" });
-  for (const pair of pairsOf(game)) {
-    const from = area.querySelector(`.row.live [data-player="${pair.benchId}"]`);
+  // GDA-266: bench pairs (from the bench circle) and field moves (from the mover on the pitch); a field line's cross sits at its middle.
+  const items = [...pairsOf(game).map((pair) => ({ ...pair, bench: true })), ...movesOf(game).map((move) => ({ ...move, bench: false }))];
+  for (const pair of items) {
+    const from = area.querySelector(pair.bench ? `.row.live [data-player="${pair.benchId}"]` : `.pitch [data-player="${pair.playerId}"]`);
     if (!from) {
       continue;
     }
@@ -2454,18 +2467,19 @@ export function drawPairLines(state, actions = lastActions) {
         }
       }
     }
-    const along = !b || b.y === a.y ? 0.5 : (edge - a.y) / (b.y - a.y);
+    const along = !pair.bench || !b || b.y === a.y ? 0.5 : (edge - a.y) / (b.y - a.y);
+    const y = pair.bench || !b ? edge - 14 : a.y + (b.y - a.y) * along - 14;
     let x = Math.max(22, Math.min(box.width - 22, b ? a.x + (b.x - a.x) * along : a.x));
     // The cross is 44px wide to tap; if that would touch the pill it moves to just left of it.
-    if (pill && edge - 14 + 22 > pill.top - PILL_CLEAR && x + 22 > pill.left - PILL_CLEAR && x - 22 < pill.right + PILL_CLEAR) {
+    if (pill && y + 22 > pill.top - PILL_CLEAR && x + 22 > pill.left - PILL_CLEAR && x - 22 < pill.right + PILL_CLEAR) {
       x = pill.left - PILL_CLEAR - 22;
     }
     // The same for the Settings button: the cross moves to just right of it.
-    if (cog && edge - 14 + 22 > cog.top - PILL_CLEAR && x + 22 > cog.left - PILL_CLEAR && x - 22 < cog.right + PILL_CLEAR) {
+    if (cog && y + 22 > cog.top - PILL_CLEAR && x + 22 > cog.left - PILL_CLEAR && x - 22 < cog.right + PILL_CLEAR) {
       x = cog.right + PILL_CLEAR + 22;
     }
     crosses.append(
-      h("button", { class: "xx", "aria-label": "Remove pair", style: `left:${x}px;top:${edge - 14}px`, onclick: () => actions.unpair(pair.benchId) }, h("span", {}, "\u00d7"))
+      h("button", { class: "xx", "aria-label": "Remove pair", style: `left:${x}px;top:${y}px`, onclick: () => (pair.bench ? actions.unpair(pair.benchId) : actions.unmove(pair.playerId)) }, h("span", {}, "\u00d7"))
     );
   }
   // Parsed as HTML so the browser puts the SVG parts in the right namespace.
@@ -2529,8 +2543,10 @@ function drawSwapPill(game, squad, now, timeUp) {
     look = "timeup";
   } else if (message.phase === "none") {
     // GDA-242 (Ben, 2026-12-04): nobody on the bench, so nobody to swap: the pill stays, greyed out, "SWAP" only. No countdown, fill or ring.
+    // GDA-266: with a field move planned it is the normal white pill, SWAP only, tappable ("only": no ring).
     lines = [["SWAP", "md"]];
-    look = "off";
+    look = hasPlan(game) ? "only" : "off";
+    fade = 0; // white pill with dark words, never pink
   } else if (message.phase === "next" || message.phase === "warn") {
     lines = [["SWAP", "sm"], [formatMinSec(message.countdown), "md"]]; // GDA-164: round 64px button, short words
     look = message.phase;

@@ -851,6 +851,7 @@ export function endedFirstHalf(game, at) {
   return {
     ...game,
     firstHalfEndedAt: at,
+    plannedMoves: [],
     plannedPairs: [], // Planned pairs do not survive End Half, and do not come back with the back arrow (GDA-36).
   };
 }
@@ -935,6 +936,7 @@ export function startedSecondHalf(game, at) {
     benchTotals,
     ...numbers,
     plannedPairs: [],
+    plannedMoves: [],
     firstHalfBenchOrder,
     benchOrder,
     lineups: { ...game.lineups, secondHalf: { status: PLANNED, positions } },
@@ -946,7 +948,7 @@ export function endedSecondHalf(game, at) {
   if (game.state !== SECOND_HALF || isHalfEnded(game)) {
     return game;
   }
-  return { ...game, secondHalfEndedAt: at, plannedPairs: [] };
+  return { ...game, secondHalfEndedAt: at, plannedPairs: [], plannedMoves: [] };
 }
 
 /** The back arrow after a second-half End Half: the half runs again. */
@@ -1248,9 +1250,23 @@ export function pairsOf(game) {
 }
 
 /**
+ * GDA-266: planned field moves, { playerId, fieldId, place }: a field player and where they will stand after
+ * Swap: the position of another field player (fieldId, so the line follows that child) or an empty position
+ * (fieldId null, place set). Saved as `plannedMoves`, beside `plannedPairs`. Nothing moves until Swap.
+ */
+export function movesOf(game) {
+  return game.plannedMoves ?? [];
+}
+
+/** Is anything planned (a bench pair or a field move)? */
+export function hasPlan(game) {
+  return pairsOf(game).length > 0 || movesOf(game).length > 0;
+}
+
+/**
  * What dropping or tapping a player on a spot does during a game, or null if nothing:
- * "reorder" (bench onto bench: re-orders only), "move" (field to field, at once) or
- * "plan" (bench with field or an empty position: planned, nothing moves).
+ * "reorder" (bench onto bench: re-orders only) or "plan" (bench with field, field with field, or onto
+ * an empty position: planned, nothing moves until Swap; GDA-266 made field moves plan too).
  */
 export function liveAction(game, playerId, spot) {
   const targetId = playerIn(game, spot);
@@ -1262,86 +1278,164 @@ export function liveAction(game, playerId, spot) {
   if (from === ABSENT || to === ABSENT || from === to) {
     return null;
   }
-  return from === BENCH || to === BENCH ? "plan" : "move";
+  return "plan";
+}
+
+/** The position a plan item points at now (-1 if it no longer exists). */
+function destinationOf(game, item) {
+  return item.fieldId !== null ? activePositions(game).indexOf(item.fieldId) : item.place;
 }
 
 /**
- * Plans a pair. A new pair replaces an old one that has the same bench player or the
- * same target, so each child and each position is in at most one pair.
+ * Plans a bench pair or a field move. A new plan replaces an older one for the same bench player or
+ * mover, or aiming at the same position, so each player and each position is in at most one plan.
  */
 export function pairPlanned(game, playerId, spot) {
   if (liveAction(game, playerId, spot) !== "plan") {
     return null;
   }
   const targetId = playerIn(game, spot);
-  const benchId = whereIs(game, playerId) === BENCH ? playerId : targetId;
-  const pair =
-    benchId === playerId
-      ? { benchId, fieldId: targetId, place: targetId === null ? spot.place : null }
-      : { benchId, fieldId: playerId, place: null };
-  const kept = pairsOf(game).filter((old) => old.benchId !== benchId && (pair.fieldId !== null ? old.fieldId !== pair.fieldId : old.place !== pair.place));
-  return { ...game, plannedPairs: [...kept, pair] };
+  const targetPlace = targetId === null ? spot.place : null;
+  const benchId = whereIs(game, playerId) === BENCH ? playerId : targetId !== null && whereIs(game, targetId) === BENCH ? targetId : null;
+  let pair = null;
+  let move = null;
+  if (benchId === null) {
+    move = { playerId, fieldId: targetId, place: targetPlace };
+  } else if (benchId === playerId) {
+    pair = { benchId, fieldId: targetId, place: targetPlace };
+  } else {
+    pair = { benchId, fieldId: playerId, place: null };
+  }
+  const item = pair ?? move;
+  const where = destinationOf(game, item);
+  const sameSpot = (old) => where !== -1 && destinationOf(game, old) === where;
+  const pairs = pairsOf(game).filter((old) => !sameSpot(old) && !(pair && old.benchId === pair.benchId));
+  const moves = movesOf(game).filter((old) => !sameSpot(old) && !(move && old.playerId === move.playerId));
+  return { ...game, plannedPairs: pair ? [...pairs, pair] : pairs, plannedMoves: move ? [...moves, move] : moves };
 }
 
-/** The cross on a line: takes that bench player's pair away. */
+/** The cross on a bench line: takes that bench player's pair away. */
 export function pairRemoved(game, benchId) {
   return { ...game, plannedPairs: pairsOf(game).filter((pair) => pair.benchId !== benchId) };
 }
 
-/**
- * A field player moves onto another or onto an empty position, at once. Gives
- * { game, changes } like movedOnto, or null. Pairs stay with their child; a pair that
- * aimed at the empty position just filled now points at the player who filled it.
- */
-export function fieldMoved(game, playerId, spot) {
-  if (liveAction(game, playerId, spot) !== "move") {
-    return null;
-  }
-  const moved = movedOnto(game, playerId, spot);
-  const pairs = pairsOf(game).map((pair) => (pair.fieldId === null && pair.place === spot.place ? { ...pair, fieldId: playerId, place: null } : pair));
-  return { game: { ...moved.game, plannedPairs: pairs }, changes: moved.changes };
+/** The cross on a field-to-field line: takes that player's planned move away. */
+export function moveRemoved(game, playerId) {
+  return { ...game, plannedMoves: movesOf(game).filter((move) => move.playerId !== playerId) };
 }
 
 /**
- * Swap: carries out every planned pair at the real time `at`, in one go. Whoever
- * comes off takes the exact bench spot of whoever goes on (GDA-61) and starts at
- * 0:00 on the bench (benchSince, GDA-23); whoever goes on loses their timer.
- * Gives { game, changes } or null if there is nothing to swap. A pair that no longer
- * fits (should not happen) is dropped rather than half done.
- * `game.benchOrder` must already be complete (see withBenchOrder).
+ * What Swap would do with the plan (GDA-266), worked out from the plan alone and never stored. The rule:
+ * a plan says where each player stands after Swap. A player with a destination goes there. A player pushed
+ * out of their position who has no destination of their own takes the position the mover leaves, if no one
+ * else is aiming at it; otherwise they go to the Bench. A plan that no longer fits is dropped, not half done.
+ * Gives { positions, entering, leaving, changes } or null if nothing fits:
+ *  - positions: the line-up after Swap
+ *  - entering: [{ benchId, offId }] one per bench pair: who comes on, and who they push off the pitch (or null)
+ *  - leaving: [{ playerId, from }] everyone who ends on the Bench, in field order
+ *  - changes: [{ playerId, from, to }] one per player who changed place (bench pair players, movers, pushed players)
+ */
+function planOutcome(game) {
+  const start = activePositions(game);
+  const order = game.benchOrder ?? [];
+  const at = (place) => start[place] ?? null;
+  const taken = new Set(); // destinations already used (a second plan for one spot is dropped)
+  const pairs = [];
+  const moves = [];
+  for (const pair of pairsOf(game)) {
+    const to = destinationOf(game, pair);
+    if (order.includes(pair.benchId) && to !== -1 && at(to) === pair.fieldId && !taken.has(to)) {
+      taken.add(to);
+      pairs.push({ ...pair, to });
+    }
+  }
+  for (const move of movesOf(game)) {
+    const from = start.indexOf(move.playerId);
+    const to = destinationOf(game, move);
+    if (from !== -1 && to !== -1 && to !== from && at(to) === move.fieldId && !taken.has(to)) {
+      taken.add(to);
+      moves.push({ ...move, from, to });
+    }
+  }
+  if (pairs.length === 0 && moves.length === 0) {
+    return null;
+  }
+  const goesTo = new Map(); // playerId -> where they will stand
+  pairs.forEach((pair) => goesTo.set(pair.benchId, pair.to));
+  moves.forEach((move) => goesTo.set(move.playerId, move.to));
+  const free = new Set(moves.map((move) => move.from).filter((from) => !taken.has(from))); // left empty by a mover, aimed at by nobody
+  const positions = [...start];
+  moves.forEach((move) => { positions[move.from] = null; });
+  goesTo.forEach((to, id) => { positions[to] = id; });
+  // Who is pushed out, and where they end up.
+  const pushed = new Map(); // playerId -> { from, to } (to is a position or BENCH)
+  for (const item of [...moves, ...pairs]) {
+    const out = at(item.to);
+    if (out === null || goesTo.has(out) || pushed.has(out)) {
+      continue;
+    }
+    const takesFree = item.playerId !== undefined && free.has(item.from);
+    if (takesFree) {
+      free.delete(item.from);
+      positions[item.from] = out;
+    }
+    pushed.set(out, { from: item.to, to: takesFree ? item.from : BENCH });
+  }
+  // Which bench player each one pushed off the pitch takes the place of in the bench order: follow the chain of moves.
+  const entering = pairs.map((pair) => {
+    let out = at(pair.to);
+    for (let step = 0; out !== null && goesTo.has(out) && step < start.length; step++) {
+      out = at(goesTo.get(out));
+    }
+    return { benchId: pair.benchId, offId: out !== null && pushed.get(out)?.to === BENCH ? out : null };
+  });
+  const leaving = [...pushed.entries()].filter(([, where]) => where.to === BENCH).map(([playerId, where]) => ({ playerId, from: where.from })).sort((a, b) => a.from - b.from);
+  const changes = [
+    ...pairs.map((pair) => ({ playerId: pair.benchId, from: BENCH, to: pair.to })),
+    ...moves.map((move) => ({ playerId: move.playerId, from: move.from, to: move.to })),
+    ...[...pushed.entries()].map(([playerId, where]) => ({ playerId, from: where.from, to: where.to })),
+  ];
+  return { positions, entering, leaving, changes };
+}
+
+/** GDA-266: the players the plan will send to the Bench (they get the OFF tag). */
+export function offAfterSwap(game) {
+  return (planOutcome(game)?.leaving ?? []).map((out) => out.playerId);
+}
+
+/**
+ * Swap: carries out the whole plan (bench pairs and field moves) at the real time `at`, in one go. Whoever
+ * comes off takes the exact bench spot of whoever goes on (GDA-61) and starts at 0:00 on the bench
+ * (benchSince, GDA-23); whoever goes on loses their timer. Gives { game, changes } or null if there is
+ * nothing to swap. See planOutcome for the rule. `game.benchOrder` must already be complete (see withBenchOrder).
  */
 export function swapped(game, at) {
-  const positions = [...activePositions(game)];
-  let order = [...(game.benchOrder ?? [])];
+  const outcome = planOutcome(game);
+  if (!outcome) {
+    return null;
+  }
   const benchSince = { ...game.benchSince };
   // Bench numbers (GDA-56, GDA-103): { playerId: 1, 2, 3... } in the order players first went TO the bench.
   // Kept for the whole game; a player keeps their first number.
   // Bench time (GDA-29): seconds of finished bench stints, per player. A stint is added when the player goes on.
   const benchTotals = { ...game.benchTotals };
-  const changes = [];
-  for (const pair of pairsOf(game)) {
-    const place = pair.fieldId !== null ? positions.indexOf(pair.fieldId) : pair.place;
-    const fits = order.includes(pair.benchId) && place !== -1 && positions[place] === pair.fieldId;
-    if (!fits) {
-      continue;
-    }
-    positions[place] = pair.benchId;
-    order = benchAfterMove(order, pair.benchId, pair.fieldId, BENCH, place);
-    benchTotals[pair.benchId] = (benchTotals[pair.benchId] ?? 0) + benchSeconds(game, pair.benchId, at);
-    delete benchSince[pair.benchId];
-    changes.push({ playerId: pair.benchId, from: BENCH, to: place });
-    if (pair.fieldId !== null) {
-      benchSince[pair.fieldId] = at;
-      changes.push({ playerId: pair.fieldId, from: place, to: BENCH });
-    }
+  let order = [...(game.benchOrder ?? [])];
+  for (const { benchId, offId } of outcome.entering) {
+    order = benchAfterMove(order, benchId, offId, BENCH, outcome.positions.indexOf(benchId));
+    benchTotals[benchId] = (benchTotals[benchId] ?? 0) + benchSeconds(game, benchId, at);
+    delete benchSince[benchId];
   }
-  if (changes.length === 0) {
-    return null;
+  // Players sent to the bench with no bench player taking their place (a move pushed them): end of the bench.
+  const placed = new Set(outcome.entering.map((entry) => entry.offId));
+  for (const { playerId } of outcome.leaving) {
+    benchSince[playerId] = at;
+    if (!placed.has(playerId)) {
+      order.push(playerId);
+    }
   }
   // GDA-103: players who went to the bench take the next number if they have none, in field order as shown.
-  const leaving = changes.filter((change) => change.to === BENCH).sort((a, b) => a.from - b.from).map((change) => change.playerId);
-  const numbers = numbersGiven(game, leaving);
-  return { game: { ...withFirstHalf(game, { positions }), benchOrder: order, benchSince, ...numbers, benchTotals, plannedPairs: [] }, changes };
+  const numbers = numbersGiven(game, outcome.leaving.map((out) => out.playerId));
+  return { game: { ...withFirstHalf(game, { positions: outcome.positions }), benchOrder: order, benchSince, ...numbers, benchTotals, plannedPairs: [], plannedMoves: [] }, changes: outcome.changes };
 }
 
 /**
@@ -1350,7 +1444,7 @@ export function swapped(game, at) {
  */
 export function swapUndone(game, before) {
   const restored = withFirstHalf(game, { positions: before.lineups[lineupKey(before)].positions });
-  return { ...restored, benchOrder: before.benchOrder, benchSince: before.benchSince, benchNumbers: before.benchNumbers ?? {}, ...(before.recordNumbers ? { recordNumbers: before.recordNumbers } : {}), benchTotals: before.benchTotals ?? {}, plannedPairs: before.plannedPairs ?? [] };
+  return { ...restored, benchOrder: before.benchOrder, benchSince: before.benchSince, benchNumbers: before.benchNumbers ?? {}, ...(before.recordNumbers ? { recordNumbers: before.recordNumbers } : {}), benchTotals: before.benchTotals ?? {}, plannedPairs: before.plannedPairs ?? [], plannedMoves: before.plannedMoves ?? [] };
 }
 
 /**
@@ -1377,7 +1471,7 @@ export function hereDifferences(game, squadIds, hereIds) {
  *   the bench so far is kept in benchTotals, so it is not lost if they come back.
  * - Pitch -> Not here: the position is left empty and nobody moves in. The leaving is logged as
  *   a move to the bench (`changes`), so the record still counts the time they played.
- * Tapping again reverses it. A leaver's planned swap line is dropped.
+ * Tapping again reverses it. A leaver's own planned lines are dropped; a line aimed at their position now aims at the empty position (GDA-266).
  */
 export function hereToggled(game, playerId, at) {
   if (!canChangeWhoIsHere(game)) {
@@ -1405,8 +1499,12 @@ export function hereToggled(game, playerId, at) {
     benchTotals[playerId] = (benchTotals[playerId] ?? 0) + benchSeconds(game, playerId, at);
     delete benchSince[playerId];
   }
+  // GDA-266 (Ben, criterion 6): the leaver's own plans go (a bench line from them, a move from them). A plan aimed at
+  // the leaver's position stays and now aims at the empty position (a bench player still goes in at Swap).
   const away = pairRemoved(markedAbsent(game, playerId), playerId);
-  const gone = { ...away, plannedPairs: pairsOf(away).filter((pair) => pair.fieldId !== playerId), benchTotals, benchSince };
+  const aimAtGap = (item) => (item.fieldId === playerId ? { ...item, fieldId: null, place } : item);
+  const plannedMoves = movesOf(away).filter((move) => move.playerId !== playerId).map(aimAtGap);
+  const gone = { ...away, plannedPairs: pairsOf(away).map(aimAtGap), plannedMoves, benchTotals, benchSince };
   return { game: gone, changes: place === -1 ? [] : [{ playerId, from: place, to: BENCH }] };
 }
 

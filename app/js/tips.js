@@ -6,7 +6,7 @@
 import { isDemoTeam, dueTip, TIPS, TIP_COUNT } from "./tour-rules.js";
 import { isInstalled } from "./persistence.js";
 import { openFeedback } from "./feedback.js";
-import { IN_PROGRESS_PHASE, NOT_STARTED, pairsOf, phaseOf } from "./game-rules.js";
+import { IN_PROGRESS_PHASE, NOT_STARTED, hasPlan, phaseOf } from "./game-rules.js";
 
 const LAYER_ID = "tipLayer";
 const GAP = 12; // space between the ring and the bubble (px, measured from the real screen, not a style)
@@ -28,7 +28,7 @@ function contextOf(state) {
     sheetOpen: false, // any other open sheet is found on the real screen below (a .scrim that is not the player card)
     notStarted: inGameScreen && game.state === NOT_STARTED,
     running: inGameScreen && phaseOf(game, half) === IN_PROGRESS_PHASE,
-    planned: inGameScreen && pairsOf(game).length > 0,
+    planned: inGameScreen && hasPlan(game),
     swapMade: inGameScreen && (game.swapCount ?? 0) > 0, // counted from the saved swap events: only a real Swap makes one
     viewing: Boolean(state.viewId),
   };

@@ -57,7 +57,7 @@ import {
   withDetails,
   canUndoKickOff,
 } from "./game-rules.js";
-import { loadSeasonEvents, loadGameEvents, addBye, archiveGame, deleteGame, addGame, addGoal, removeGoal, changeGame, endHalf, fullTime, loadGames, moveFieldPlayer, movePlan, movePlayer, planPair, prePlaceGame, reopenHalf, reorderBench, reorderPlanBench, startFirstHalf, startSecondHalf, undoKickOff, restartGame, swapPlayers, toggleHere, undoSwap, unplanPair } from "./game-store.js";
+import { loadSeasonEvents, loadGameEvents, addBye, archiveGame, deleteGame, addGame, addGoal, removeGoal, changeGame, endHalf, fullTime, loadGames, movePlan, movePlayer, planPair, prePlaceGame, reopenHalf, reorderBench, reorderPlanBench, startFirstHalf, startSecondHalf, undoKickOff, restartGame, swapPlayers, toggleHere, undoSwap, unplanMove, unplanPair } from "./game-store.js";
 import { exportCsv, exportFileName, exportRows, EXPORT_FAILED, NOTHING_TO_EXPORT } from "./export-rules.js";
 import { shareFile } from "./share-file.js";
 import { reloadIfTyped, takeReopenNote, watchTypingReload } from "./reopen.js";
@@ -804,7 +804,7 @@ function saveMove(playerId, spot) {
 }
 
 /**
- * A change on the game screen (GDA-30): plan a pair, move a field player, or re-order
+ * A change on the game screen (GDA-30): plan a bench pair or a field move (GDA-266), or re-order
  * the bench. Anything but Swap itself makes Undo go.
  */
 function saveLive(playerId, spot) {
@@ -813,9 +813,6 @@ function saveLive(playerId, spot) {
   const action = liveAction(openGame(), playerId, spot);
   if (action === "plan") {
     return saveThenShowLineUp(() => planPair(db, gameId, playerId, spot));
-  }
-  if (action === "move") {
-    return saveWithUndo(() => moveFieldPlayer(db, gameId, playerId, spot, Date.now()), "Move");
   }
   if (action === "reorder") {
     return saveThenShowLineUp(() => reorderBench(db, gameId, playerId, spot.playerId));
@@ -826,19 +823,17 @@ function saveLive(playerId, spot) {
 /** Swap, then Undo: saved first, shown after. Undo stays for about 5 seconds. */
 const UNDO_MS = 5000;
 function saveSwap() {
-  return saveWithUndo(() => swapPlayers(db, state.gameId, Date.now()), "Swap", true);
+  return saveWithUndo(() => swapPlayers(db, state.gameId, Date.now()), "Swap");
 }
 
-/** Used by Swap and by a field-to-field move (GDA-198): `save` finishes with { before, eventId }. */
-async function saveWithUndo(save, what, planAllowed = false) {
+/** Used by Swap (GDA-266: a field move no longer has its own Undo): `save` finishes with { before, eventId }. */
+async function saveWithUndo(save, what) {
   saving = true;
   try {
     const done = await save();
     state.games = await gamesNow();
     await refreshHistory();
-    // A field move offers no Undo while a pair is planned (the button shows Swap then). Swap itself always does.
-    const planned = !planAllowed && (done?.before?.plannedPairs ?? []).length > 0;
-    state.undo = done && !planned ? { before: done.before, eventId: done.eventId, until: Date.now() + UNDO_MS } : null;
+    state.undo = done ? { before: done.before, eventId: done.eventId, until: Date.now() + UNDO_MS } : null;
   } catch (error) {
     console.warn(what + " did not save", error);
     saving = false;
@@ -1750,6 +1745,10 @@ const actions = {
     state.undo = null;
     saveThenShowLineUp(() => unplanPair(db, state.gameId, benchId));
   }),
+  unmove: tap((playerId) => { // GDA-266: the cross on a field-to-field line
+    state.undo = null;
+    saveThenShowLineUp(() => unplanMove(db, state.gameId, playerId));
+  }),
   // End Half stays on the same screen, which now shows that half Ended. `half` is the half the screen
   // shows: the save checks the saved game still agrees, so an out-of-date screen does nothing wrong.
   endHalf: tap(() => {
@@ -2097,7 +2096,7 @@ const actions = {
 };
 
 // Which way the circles on the current screen work (GDA-95):
-//   "live"  - a half In progress: plan a swap pair, move a field player, re-order the bench.
+//   "live"  - a half In progress: plan a swap pair or a field move, re-order the bench.
 //   "edit"  - the 1st half before kick-off.
 //   "plan"  - the 2nd half Not started (GDA-97): the 2nd-half plan, from before kick-off until Start 2nd half.
 //   null    - nothing to move (Ended halves).

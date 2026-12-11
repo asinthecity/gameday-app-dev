@@ -2900,7 +2900,7 @@ function seasonList(state, game, actions, { tabs = null, pill = null } = {}) {
   };
   // GDA-218: one level column and, after it, the % (same l0..l3 look as the line-up chart); a dash has no column
   const cell = (percent, level) =>
-    h("td", {}, percent === null ? h("span", { class: "pp" }, "\u2013") : h("div", { class: "pc" }, h("span", { class: "lv", "aria-hidden": "true" }, h("i", { class: `l${level}` })), h("span", { class: "pp" }, `${percent}%`)));
+    h("td", {}, percent === null ? h("div", { class: "pc" }, h("span", { class: "pp" }, "\u2013")) /* GDA-264: the dash in the same fixed-height box as a bar, so every row's text sits on the same line */ : h("div", { class: "pc" },h("span", { class: "lv", "aria-hidden": "true" }, h("i", { class: `l${level}` })), h("span", { class: "pp" }, `${percent}%`)));
   const row = (r) => h("tr", { "data-id": String(r.id), "data-open": String(r.id) }, h("td", { class: "who" }, r.name), ...AREAS.map((area) => cell(r.percent[area], r.level[area])), h("td", { class: "potdn" }, String(r.potd)));
   const table = h(
     "table",

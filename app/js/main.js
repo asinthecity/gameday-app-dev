@@ -60,7 +60,7 @@ import {
 import { loadSeasonEvents, loadGameEvents, addBye, archiveGame, deleteGame, addGame, addGoal, removeGoal, changeGame, endHalf, fullTime, loadGames, moveFieldPlayer, movePlan, movePlayer, planPair, prePlaceGame, reopenHalf, reorderBench, reorderPlanBench, startFirstHalf, startSecondHalf, undoKickOff, restartGame, swapPlayers, toggleHere, undoSwap, unplanPair } from "./game-store.js";
 import { exportCsv, exportFileName, exportRows, EXPORT_FAILED, NOTHING_TO_EXPORT } from "./export-rules.js";
 import { shareFile } from "./share-file.js";
-import { clearTypingUndo, watchTypingUndo } from "./typing-undo.js";
+import { reloadIfTyped, takeReopenNote, watchTypingReload } from "./reopen.js";
 import { backupFileName, BACKUP_FAILED, makeBackup, parseBackup, RESTORE_BUSY, RESTORE_FAILED } from "./backup-rules.js";
 import { countGameFinished, countOnOpen } from "./count-send.js";
 import { COUNT_ID_KEY, withPhoneId } from "./count-rules.js";
@@ -365,7 +365,69 @@ function loadChartEvents() {
     .catch((error) => console.warn("Could not read the season's events for the chart", error)); // no chart
 }
 
-watchTypingUndo(); // GDA-265
+// GDA-265: after typing, the page reloads itself once and reopens on the same screen (the only way to empty Safari's typing undo memory).
+// Only screens that hold nothing unsaved are reopened; anywhere else (a form, a pop-up, a drag, a half-typed note) it waits.
+const REOPEN_SCREENS = ["home", "squad", "newGame", "half1", "half2", "fullTime"];
+
+/** True when the screen is fully described by the saved data plus the small note below, so a reload loses nothing. */
+function safeToReload() {
+  return (
+    REOPEN_SCREENS.includes(state.screen) &&
+    !saving &&
+    !presses.isActive() &&
+    !document.querySelector(POPUP_OPEN) &&
+    !state.form && !state.teamForm && !state.setup && !state.calc && !state.crop && !state.undo &&
+    !state.hereDraft && state.noteDraft === null && !state.noteFor && !state.goalOpen && !state.potdOpen &&
+    !state.welcomeOpen && !state.introOpen && !state.tourEnd && !state.clubDraft && !state.restartMenu && !state.restartAsk
+  );
+}
+
+/** Waits for every save already started: a write to every store queues behind all earlier writes and finishes after them. */
+function allSavesDone() {
+  return new Promise((done, fail) => {
+    const tx = db.transaction([...db.objectStoreNames], "readwrite");
+    tx.oncomplete = () => done();
+    tx.onerror = tx.onabort = () => fail(tx.error ?? new Error("Could not finish saving"));
+  }).then(() => new Promise((done) => setTimeout(done, 50))); // and any save that was one step from starting
+}
+
+/** What the page must know to open the same view again. Nothing here is data: that all comes from the saved records. */
+function reopenNote() {
+  return {
+    screen: state.screen, gameId: state.gameId, viewId: state.viewId, teamId: state.currentTeamId,
+    listView: state.listView, listTab: state.listTab, historyTab: state.historyTab, goalsTab: state.goalsTab,
+  };
+}
+
+watchTypingReload({ isSafe: safeToReload, makeNote: reopenNote, flushSaves: allSavesDone });
+
+/**
+ * GDA-265: reopens the screen left by the reload, if it is still valid (same team, the game still there).
+ * Anything else gives false and the app opens as it always did. A game in progress always wins (GDA-33).
+ */
+function reopenIfNoted() {
+  const note = takeReopenNote();
+  const gameScreen = ["newGame", "half1", "half2", "fullTime"].includes(note?.screen);
+  if (!note || !REOPEN_SCREENS.includes(note.screen) || note.teamId !== state.currentTeamId) {
+    return false;
+  }
+  const live = gameToResume(state.games);
+  if (live && (!gameScreen || note.gameId !== live.game.id)) {
+    return false;
+  }
+  if (gameScreen && !state.games.some((game) => game.id === (note.viewId ?? note.gameId))) {
+    return false;
+  }
+  state.welcomeOpen = false; // never the welcome or intro on such a reload
+  state.screen = note.screen;
+  state.gameId = gameScreen ? note.gameId : null;
+  state.viewId = gameScreen ? note.viewId ?? null : null;
+  state.listView = note.listView === true;
+  state.listTab = note.listTab === "season" ? "season" : "game";
+  state.historyTab = note.historyTab === "players" ? "players" : "results";
+  state.goalsTab = note.goalsTab === "list" ? "list" : "scorers";
+  return true;
+}
 
 function draw() {
   state.updateNotice = currentUpdateNotice();
@@ -374,7 +436,7 @@ function draw() {
   drawIntro(state, actions); // GDA-260: the intro cards sit over the welcome while open
   drawWelcome(state, actions); // GDA-212: the first-open welcome, over whatever screen is under it
   drawTip(state, actions); // GDA-212: at most one tip, only on the Demo team; it changes no data
-  clearTypingUndo(); // GDA-265: boxes that went with the old screen take their typing undo memory with them
+  reloadIfTyped(); // GDA-265: a quiet moment after typing: reload once (see safeToReload)
 }
 
 /** GDA-259b: the screens the "Set up my team" path uses (the rotation calculator is opened from step 3 and comes back to it). */
@@ -2262,6 +2324,7 @@ async function start() {
     await loadEverything();
     state.welcomeOpen = firstOpen === "demo"; // GDA-212: the welcome shows once, only on a brand-new install
     resumeGameIfAny();
+    reopenIfNoted(); // GDA-265: after the reload that follows typing, the same screen again (no welcome, no intro)
     draw();
   } catch (error) {
     if (error.upgradeFailed) {

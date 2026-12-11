@@ -55,7 +55,7 @@ const APP_FILES = [
   "./js/opposition-rules.js",
   "./js/opposition-store.js",
   "./js/main.js",
-  "./js/typing-undo.js",
+  "./js/reopen.js",
   "./js/persistence.js",
   "./js/photo-image.js",
   "./js/backup-rules.js",

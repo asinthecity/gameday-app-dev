@@ -60,6 +60,7 @@ import {
 import { loadSeasonEvents, loadGameEvents, addBye, archiveGame, deleteGame, addGame, addGoal, removeGoal, changeGame, endHalf, fullTime, loadGames, moveFieldPlayer, movePlan, movePlayer, planPair, prePlaceGame, reopenHalf, reorderBench, reorderPlanBench, startFirstHalf, startSecondHalf, undoKickOff, restartGame, swapPlayers, toggleHere, undoSwap, unplanPair } from "./game-store.js";
 import { exportCsv, exportFileName, exportRows, EXPORT_FAILED, NOTHING_TO_EXPORT } from "./export-rules.js";
 import { shareFile } from "./share-file.js";
+import { clearTypingUndo, watchTypingUndo } from "./typing-undo.js";
 import { backupFileName, BACKUP_FAILED, makeBackup, parseBackup, RESTORE_BUSY, RESTORE_FAILED } from "./backup-rules.js";
 import { countGameFinished, countOnOpen } from "./count-send.js";
 import { COUNT_ID_KEY, withPhoneId } from "./count-rules.js";
@@ -364,6 +365,8 @@ function loadChartEvents() {
     .catch((error) => console.warn("Could not read the season's events for the chart", error)); // no chart
 }
 
+watchTypingUndo(); // GDA-265
+
 function draw() {
   state.updateNotice = currentUpdateNotice();
   loadChartEvents();
@@ -371,6 +374,7 @@ function draw() {
   drawIntro(state, actions); // GDA-260: the intro cards sit over the welcome while open
   drawWelcome(state, actions); // GDA-212: the first-open welcome, over whatever screen is under it
   drawTip(state, actions); // GDA-212: at most one tip, only on the Demo team; it changes no data
+  clearTypingUndo(); // GDA-265: boxes that went with the old screen take their typing undo memory with them
 }
 
 /** GDA-259b: the screens the "Set up my team" path uses (the rotation calculator is opened from step 3 and comes back to it). */
